@@ -416,12 +416,20 @@ type TuiAttentionConfigView = {
   sounds: Partial<Record<TuiAttentionSoundName, string>>
 }
 
+type TuiChromeConfigView = {
+  logo?: boolean
+  version?: boolean
+  hints?: boolean
+  tools_count?: boolean
+}
+
 type TuiConfigView = Pick<PluginConfig, "$schema" | "theme" | "plugin"> &
   NonNullable<PluginConfig["tui"]> & {
     leader_timeout: number
     attention: TuiAttentionConfigView
     plugin_enabled?: Record<string, boolean>
     keybinds: TuiBindingLookupView
+    chrome?: TuiChromeConfigView
   }
 
 export type TuiApp = {
