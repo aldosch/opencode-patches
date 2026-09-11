@@ -18,6 +18,8 @@ import { errorMessage } from "../util/error"
 import { DialogSessionDeleteFailed } from "./dialog-session-delete-failed"
 import { useCommandShortcut } from "../keymap"
 import { useEvent } from "../context/event"
+import { useTuiPaths } from "../context/runtime"
+import { abbreviateHome } from "../runtime"
 
 type SessionListFilter = { scope?: "project"; path?: string }
 
@@ -52,6 +54,7 @@ export function DialogSessionList() {
   const event = useEvent()
   const local = useLocal()
   const toast = useToast()
+  const paths = useTuiPaths()
   const [toDelete, setToDelete] = createSignal<string>()
   const [deleted, setDeleted] = createSignal(new Set<string>())
   const [search, setSearch] = createDebouncedSignal("", 150)
@@ -271,7 +274,7 @@ export function DialogSessionList() {
 
   return (
     <DialogSelect
-      title="Sessions"
+      title={abbreviateHome(paths.cwd, paths.home) || "Sessions"}
       options={options()}
       skipFilter={true}
       preserveSelection={true}
