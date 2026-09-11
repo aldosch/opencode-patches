@@ -58,6 +58,21 @@ export const Prompt = Schema.Struct({
   }),
 }).annotate({ description: "Prompt size settings" })
 
+export const Chrome = Schema.Struct({
+  logo: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the ASCII logo on the home screen (default: true)",
+  }),
+  version: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the version in the home footer (default: true)",
+  }),
+  hints: Schema.optional(Schema.Boolean).annotate({
+    description: "Show home tips and prompt keybind hints (default: true)",
+  }),
+  tools_count: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the registered tool count next to the MCP indicator in the home footer (default: false)",
+  }),
+}).annotate({ description: "Cosmetic TUI chrome toggles" })
+
 export const Info = Schema.Struct({
   $schema: Schema.optional(Schema.String),
   theme: Schema.optional(Schema.String),
@@ -67,6 +82,7 @@ export const Info = Schema.Struct({
   leader_timeout: Schema.optional(LeaderTimeout),
   attention: Schema.optional(Attention),
   prompt: Schema.optional(Prompt),
+  chrome: Schema.optional(Chrome),
   scroll_speed: Schema.optional(ScrollSpeed).annotate({ description: "TUI scroll speed" }),
   scroll_acceleration: Schema.optional(ScrollAcceleration),
   diff_style: Schema.optional(DiffStyle),

@@ -1,6 +1,6 @@
 import type { TuiPlugin, TuiPluginApi } from "@opencode-ai/plugin/tui"
 import type { BuiltinTuiPlugin } from "../builtins"
-import { createMemo, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { abbreviateHome } from "../../runtime"
 import { useTuiPaths } from "../../context/runtime"
 import { useHomeSessionDestination } from "../../routes/home/session-destination"
@@ -24,28 +24,46 @@ function Directory(props: { api: TuiPluginApi }) {
   return <Show when={dir()}>{(value) => <text fg={theme().textMuted}>{value()}</text>}</Show>
 }
 
-function Mcp(props: { api: TuiPluginApi }) {
+function Status(props: { api: TuiPluginApi }) {
   const theme = () => props.api.theme.current
   const list = createMemo(() => props.api.state.mcp())
+  const toolsOn = createMemo(() => props.api.tuiConfig.chrome?.tools_count === true)
   const has = createMemo(() => list().length > 0)
   const err = createMemo(() => list().some((item) => item.status === "failed"))
-  const count = createMemo(() => list().filter((item) => item.status === "connected").length)
+  const mcp = createMemo(() => list().filter((item) => item.status === "connected").length)
+
+  const [tools, setTools] = createSignal<number | undefined>(undefined)
+
+  const refresh = () => {
+    props.api.client.tool
+      .ids()
+      .then((res) => setTools(Array.isArray(res.data) ? res.data.length : undefined))
+      .catch(() => setTools(undefined))
+  }
+
+  onMount(() => {
+    refresh()
+    const timer = setInterval(refresh, 10000)
+    onCleanup(() => clearInterval(timer))
+  })
 
   return (
-    <Show when={has()}>
-      <box gap={1} flexDirection="row" flexShrink={0}>
+    <Show when={has() || toolsOn()}>
+      <box flexShrink={0}>
         <text fg={theme().text}>
+          {mcp()}
+          <Show when={toolsOn()}>
+            <span style={{ fg: theme().textMuted }}> / {tools() ?? "–"}</span>
+          </Show>
           <Switch>
             <Match when={err()}>
-              <span style={{ fg: theme().error }}>⊙ </span>
+              <span style={{ fg: theme().error }}> ⊙</span>
             </Match>
             <Match when={true}>
-              <span style={{ fg: count() > 0 ? theme().success : theme().textMuted }}>⊙ </span>
+              <span style={{ fg: mcp() > 0 ? theme().success : theme().textMuted }}> ⊙</span>
             </Match>
           </Switch>
-          {count()} MCP
         </text>
-        <text fg={theme().textMuted}>/status</text>
       </box>
     </Show>
   )
@@ -55,9 +73,11 @@ function Version(props: { api: TuiPluginApi }) {
   const theme = () => props.api.theme.current
 
   return (
-    <box flexShrink={0}>
-      <text fg={theme().textMuted}>{props.api.app.version}</text>
-    </box>
+    <Show when={props.api.tuiConfig.chrome?.version !== false}>
+      <box flexShrink={0}>
+        <text fg={theme().textMuted}>{props.api.app.version}</text>
+      </box>
+    </Show>
   )
 }
 
@@ -74,8 +94,8 @@ function View(props: { api: TuiPluginApi }) {
       gap={2}
     >
       <Directory api={props.api} />
-      <Mcp api={props.api} />
       <box flexGrow={1} />
+      <Status api={props.api} />
       <Version api={props.api} />
     </box>
   )

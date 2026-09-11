@@ -44,7 +44,9 @@ const tui: TuiPlugin = async (api) => {
             (item) => item.id !== "opencode" || Object.values(item.models).some((model) => model.cost?.input !== 0),
           ),
         )
-        const show = createMemo(() => (!first() || !connected()) && !hidden())
+        const show = createMemo(
+          () => (!first() || !connected()) && !hidden() && api.tuiConfig.chrome?.hints !== false,
+        )
         return <View api={api} hidden={hidden()} show={show()} connected={connected()} />
       },
     },
