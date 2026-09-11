@@ -3,14 +3,25 @@ import { fileURLToPath } from "bun"
 import { useTheme } from "../context/theme"
 import { useDialog } from "../ui/dialog"
 import { useSync } from "../context/sync"
-import { For, Match, Switch, Show, createMemo } from "solid-js"
+import { useSDK } from "../context/sdk"
+import { For, Match, Switch, Show, createMemo, createResource } from "solid-js"
 
 export type DialogStatusProps = {}
 
 export function DialogStatus() {
   const sync = useSync()
+  const sdk = useSDK()
   const { theme } = useTheme()
   const dialog = useDialog()
+
+  const [tools] = createResource(async () => {
+    try {
+      const res = await sdk.client.tool.ids()
+      return Array.isArray(res.data) ? res.data.slice().sort() : []
+    } catch {
+      return []
+    }
+  })
 
   const enabledFormatters = createMemo(() => sync.data.formatter.filter((f) => f.enabled))
 
@@ -87,6 +98,23 @@ export function DialogStatus() {
                       </Match>
                     </Switch>
                   </span>
+                </text>
+              </box>
+            )}
+          </For>
+        </box>
+      </Show>
+      <Show when={(tools.latest?.length ?? 0) > 0} fallback={<text fg={theme.text}>No Tools</text>}>
+        <box>
+          <text fg={theme.text}>{tools.latest?.length} Tools</text>
+          <For each={tools.latest}>
+            {(id) => (
+              <box flexDirection="row" gap={1}>
+                <text flexShrink={0} style={{ fg: theme.success }}>
+                  •
+                </text>
+                <text wrapMode="word" fg={theme.text}>
+                  <b>{id}</b>
                 </text>
               </box>
             )}
