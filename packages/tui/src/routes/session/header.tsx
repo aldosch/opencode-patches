@@ -38,6 +38,7 @@ export function Header() {
   })
 
   const usage = createMemo(() => {
+    const session = sync.session.get(route.sessionID)
     const msg = sync.data.message[route.sessionID] ?? []
     const last = msg.findLast((item): item is AssistantMessage => item.role === "assistant" && item.tokens.output > 0)
     if (!last) return
@@ -48,11 +49,16 @@ export function Header() {
 
     const model = sync.data.provider.find((item) => item.id === last.providerID)?.models[last.modelID]
     const pct = model?.limit.context ? `${Math.round((tokens / model.limit.context) * 100)}%` : undefined
-    const cost = sync.session.get(route.sessionID)?.cost ?? 0
+    const cost = session?.cost ?? 0
     return {
       context: pct ? `${Locale.number(tokens)} (${pct})` : Locale.number(tokens),
       cost: cost > 0 ? money.format(cost) : undefined,
     }
+  })
+
+  const title = createMemo(() => {
+    const raw = sync.session.get(route.sessionID)?.title
+    return raw ? Locale.truncate(raw, 50) : undefined
   })
 
   const spinner = createMemo(() => {
@@ -65,18 +71,21 @@ export function Header() {
   })
 
   return (
-    <box flexShrink={0}>
-      <box flexDirection="row" justifyContent="space-between" paddingLeft={1}>
-        <box flexDirection="row" gap={1} flexShrink={0}>
-          <text fg={theme.textMuted}>{directory()}</text>
-          <Show when={retry()}>
-            {(r) => (
-              <text fg={theme.warning}>
-                retrying{seconds() > 0 ? ` in ${formatDuration(seconds())}` : ""} · attempt #{r().attempt}
-              </text>
-            )}
-          </Show>
-        </box>
+    <box flexDirection="row" justifyContent="space-between" paddingLeft={1} flexShrink={0}>
+      <box flexDirection="row" gap={1} flexShrink={0}>
+        <text fg={theme.textMuted}>{directory()}</text>
+        <Show when={title()}>
+          {(t) => <text fg={theme.textMuted}>· {t()}</text>}
+        </Show>
+        <Show when={retry()}>
+          {(r) => (
+            <text fg={theme.warning}>
+              retrying{seconds() > 0 ? ` in ${formatDuration(seconds())}` : ""} · attempt #{r().attempt}
+            </text>
+          )}
+        </Show>
+      </box>
+      <box flexDirection="row" gap={1} flexShrink={0} alignItems="center">
         <Show when={usage()}>
           {(item) => (
             <text fg={theme.textMuted} wrapMode="none">
@@ -84,12 +93,10 @@ export function Header() {
             </text>
           )}
         </Show>
-      </box>
-      <Show when={busy()}>
-        <box position="absolute" top={0} left={0} right={0} flexDirection="row" justifyContent="center">
+        <Show when={busy()}>
           <spinner color={spinner().color} frames={spinner().frames} interval={40} />
-        </box>
-      </Show>
+        </Show>
+      </box>
     </box>
   )
 }
