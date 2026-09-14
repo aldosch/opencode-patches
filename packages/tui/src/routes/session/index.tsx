@@ -1621,7 +1621,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
               <Show when={active()}>· </Show>
               <Show when={props.message.error?.name === "MessageAbortedError"}>interrupted · </Show>
               <Show when={duration()}>{Locale.duration(duration())} · </Show>
-              {model()} · {Locale.agentLabel(props.message.mode)}
+              {model()} {Locale.agentLabel(props.message.mode)}
             </text>
           </box>
         </Match>
