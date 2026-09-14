@@ -93,6 +93,9 @@ export function Header() {
             </text>
           )}
         </Show>
+        <Show when={busy() && usage()}>
+          <text fg={theme.textMuted}>·</text>
+        </Show>
         <Show when={busy()}>
           <spinner color={spinner().color} frames={spinner().frames} interval={40} />
         </Show>
