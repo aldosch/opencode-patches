@@ -7,6 +7,10 @@ import { useToast } from "./toast"
 import { Flag } from "@opencode-ai/core/flag/flag"
 import { useBindings, useOpencodeModeStack } from "../keymap"
 import { useClipboard } from "../context/clipboard"
+import { useRoute } from "../context/route"
+import { usePluginRuntime } from "../plugin/runtime"
+import { Header } from "../routes/session/header"
+import { HomeSessionDestinationProvider } from "../routes/home/session-destination"
 
 export function Dialog(
   props: ParentProps<{
@@ -17,12 +21,21 @@ export function Dialog(
   const dimensions = useTerminalDimensions()
   const { theme } = useTheme()
   const renderer = useRenderer()
+  const route = useRoute()
+  const pluginRuntime = usePluginRuntime()
 
   let dismiss = false
   const width = () => {
     if (props.size === "xlarge") return 116
     if (props.size === "large") return 88
     return 60
+  }
+
+  // The backdrop is opaque, so the route's top bar disappears with the rest of
+  // the view behind it. Re-render it above the backdrop: same bar, same row.
+  const keepBar = (e: { stopPropagation(): void }) => {
+    if (renderer.getSelection()?.getSelectedText()) return
+    e.stopPropagation()
   }
 
   return (
@@ -39,28 +52,41 @@ export function Dialog(
       }}
       width={dimensions().width}
       height={dimensions().height}
-      alignItems="center"
       position="absolute"
       zIndex={3000}
-      paddingTop={dimensions().height / 4}
       left={0}
       top={0}
       backgroundColor={theme.background}
+      flexDirection="column"
     >
-      <box
-        onMouseUp={(e: { stopPropagation(): void }) => {
-          // A selection release must bubble up to the copy-on-select handler in
-          // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
-          if (renderer.getSelection()?.getSelectedText()) return
-          dismiss = false
-          e.stopPropagation()
-        }}
-        width={width()}
-        maxWidth={dimensions().width - 2}
-        backgroundColor={theme.backgroundPanel}
-        paddingTop={1}
-      >
-        {props.children}
+      <Show when={route.data.type === "session"}>
+        <box width="100%" flexShrink={0} paddingLeft={2} paddingRight={2} onMouseUp={keepBar}>
+          <Header />
+        </box>
+      </Show>
+      <Show when={route.data.type === "home"}>
+        <box width="100%" flexShrink={0} onMouseUp={keepBar}>
+          <HomeSessionDestinationProvider>
+            <pluginRuntime.Slot name="home_footer" mode="single_winner" />
+          </HomeSessionDestinationProvider>
+        </box>
+      </Show>
+      <box flexGrow={1} alignItems="center" paddingTop={dimensions().height / 4}>
+        <box
+          onMouseUp={(e: { stopPropagation(): void }) => {
+            // A selection release must bubble up to the copy-on-select handler in
+            // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
+            if (renderer.getSelection()?.getSelectedText()) return
+            dismiss = false
+            e.stopPropagation()
+          }}
+          width={width()}
+          maxWidth={dimensions().width - 2}
+          backgroundColor={theme.backgroundPanel}
+          paddingTop={1}
+        >
+          {props.children}
+        </box>
       </box>
     </box>
   )
