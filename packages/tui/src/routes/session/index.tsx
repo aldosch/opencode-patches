@@ -1522,7 +1522,9 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   })
 
   const active = createMemo(
-    () => props.last && sync.data.session_status?.[props.message.sessionID]?.type !== "idle",
+    () =>
+      props.last &&
+      (sync.data.session_status?.[props.message.sessionID] ?? { type: "idle" as const }).type !== "idle",
   )
 
   const spinner = createMemo(() => {
