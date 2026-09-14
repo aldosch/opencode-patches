@@ -1595,14 +1595,14 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
             justifyContent="flex-end"
           >
             <text marginTop={1}>
+              <Show when={props.message.error?.name === "MessageAbortedError"}>
+                <span style={{ fg: theme.textMuted }}>interrupted · </span>
+              </Show>
               <Show when={duration()}>
                 <span style={{ fg: theme.textMuted }}>{Locale.duration(duration())} · </span>
               </Show>
               <span style={{ fg: theme.textMuted }}>{model()} · </span>
               <span style={{ fg: theme.text }}>{Locale.agentLabel(props.message.mode)}</span>
-              <Show when={props.message.error?.name === "MessageAbortedError"}>
-                <span style={{ fg: theme.textMuted }}> · interrupted</span>
-              </Show>
             </text>
           </box>
         </Match>
