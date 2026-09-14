@@ -3,6 +3,7 @@ import type { BuiltinTuiPlugin } from "../builtins"
 import { createMemo, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { abbreviateHome } from "../../runtime"
 import { useTuiPaths } from "../../context/runtime"
+import { useLocal } from "../../context/local"
 import { useHomeSessionDestination } from "../../routes/home/session-destination"
 
 const id = "internal:home-footer"
@@ -22,6 +23,19 @@ function Directory(props: { api: TuiPluginApi }) {
   })
 
   return <Show when={dir()}>{(value) => <text fg={theme().textMuted}>{value()}</text>}</Show>
+}
+
+function Model(props: { api: TuiPluginApi }) {
+  const theme = () => props.api.theme.current
+  const local = useLocal()
+
+  return (
+    <Show when={local.model.current()}>
+      <box flexShrink={0}>
+        <text fg={theme().textMuted}>{local.model.parsed().model}</text>
+      </box>
+    </Show>
+  )
 }
 
 function Status(props: { api: TuiPluginApi }) {
@@ -95,6 +109,7 @@ function View(props: { api: TuiPluginApi }) {
     >
       <Directory api={props.api} />
       <box flexGrow={1} />
+      <Model api={props.api} />
       <Status api={props.api} />
       <Version api={props.api} />
     </box>
