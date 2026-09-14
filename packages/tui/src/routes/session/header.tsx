@@ -67,11 +67,6 @@ export function Header() {
   return (
     <box flexDirection="row" justifyContent="space-between" paddingLeft={1} flexShrink={0}>
       <box flexDirection="row" gap={1} flexShrink={0}>
-        <Show when={busy()}>
-          <box marginLeft={0}>
-            <spinner color={spinner().color} frames={spinner().frames} interval={40} />
-          </box>
-        </Show>
         <text fg={theme.textMuted}>{directory()}</text>
         <Show when={retry()}>
           {(r) => (
@@ -81,7 +76,12 @@ export function Header() {
           )}
         </Show>
       </box>
-      <Show when={usage()}>
+      <Show when={busy()} fallback={<box />}>
+        <box flexShrink={0}>
+          <spinner color={spinner().color} frames={spinner().frames} interval={40} />
+        </box>
+      </Show>
+      <Show when={usage()} fallback={<box />}>
         {(item) => (
           <text fg={theme.textMuted} wrapMode="none">
             {[item().context, item().cost].filter(Boolean).join(" · ")}
