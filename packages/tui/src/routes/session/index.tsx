@@ -1589,7 +1589,11 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
       </Show>
       <Switch>
         <Match when={props.last || final() || props.message.error?.name === "MessageAbortedError"}>
-          <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} paddingLeft={3}>
+          <box
+            ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
+            flexDirection="row"
+            justifyContent="center"
+          >
             <text marginTop={1}>
               <span style={{ fg: theme.text }}>{Locale.agentLabel(props.message.mode)}</span>
               <span style={{ fg: theme.textMuted }}> · {model()}</span>
