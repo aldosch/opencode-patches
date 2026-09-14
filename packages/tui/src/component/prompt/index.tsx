@@ -1253,7 +1253,7 @@ export function Prompt(props: PromptProps) {
   const highlight = createMemo(() => {
     if (store.interrupt > 0) return theme.warning
     if (leader()) return theme.border
-    if (store.mode === "shell") return theme.primary
+    if (store.mode === "shell") return theme.accent
     const agent = local.agent.current()
     if (!agent) return theme.border
     return local.agent.color(agent.name)
