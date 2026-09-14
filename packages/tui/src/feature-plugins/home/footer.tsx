@@ -50,7 +50,7 @@ function Status(props: { api: TuiPluginApi }) {
   return (
     <Show when={has() || toolsOn()}>
       <box flexShrink={0}>
-        <text fg={theme().text}>
+        <text fg={theme().textMuted}>
           {mcp()}
           <Show when={toolsOn()}>
             <span style={{ fg: theme().textMuted }}> / {tools() ?? "–"}</span>
