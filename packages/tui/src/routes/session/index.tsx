@@ -23,6 +23,7 @@ import { useEvent } from "../../context/event"
 import { SplitBorder } from "../../ui/border"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner } from "../../component/spinner"
+import { createColors, createFrames } from "../../ui/spinner"
 import { createSyntaxStyleMemo, generateSubtleSyntax, selectedForeground, useTheme } from "../../context/theme"
 import { BoxRenderable, ScrollBoxRenderable, addDefaultParsers, TextAttributes, RGBA } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
@@ -1520,6 +1521,18 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
     return props.message.finish && !["tool-calls", "unknown"].includes(props.message.finish)
   })
 
+  const active = createMemo(
+    () => props.last && sync.data.session_status?.[props.message.sessionID]?.type !== "idle",
+  )
+
+  const spinner = createMemo(() => {
+    const color = local.agent.color(props.message.agent)
+    return {
+      frames: createFrames({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
+      color: createColors({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
+    }
+  })
+
   const duration = createMemo(() => {
     if (!final()) return 0
     if (!props.message.time.completed) return 0
@@ -1593,8 +1606,17 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
             ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
             flexDirection="row"
             justifyContent="flex-end"
+            gap={1}
           >
+            <Show when={active()}>
+              <box marginTop={1}>
+                <spinner color={spinner().color} frames={spinner().frames} interval={40} />
+              </box>
+            </Show>
             <text marginTop={1}>
+              <Show when={active()}>
+                <span style={{ fg: theme.textMuted }}>· </span>
+              </Show>
               <Show when={props.message.error?.name === "MessageAbortedError"}>
                 <span style={{ fg: theme.textMuted }}>interrupted · </span>
               </Show>
