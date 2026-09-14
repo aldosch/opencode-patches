@@ -1389,6 +1389,31 @@ function UserMessage(props: {
   const queuedFg = createMemo(() => selectedForeground(theme, color()))
   const metadataVisible = createMemo(() => queued() || ctx.showTimestamps())
 
+  // Queued messages float the badge over the first text row: split the first
+  // visual line short of the badge and let the rest flow full width below it.
+  const queuedFloat = createMemo(() => {
+    if (!queued()) return
+    const raw = text()
+    const nl = raw.indexOf("\n")
+    const first = nl === -1 ? raw : raw.slice(0, nl)
+    const tail = nl === -1 ? "" : raw.slice(nl + 1)
+    // ctx.width minus the left border (1) and content padding (2), then the
+    // badge (8), a gap (1), and a small safety margin
+    const budget = Math.max(8, ctx.width - 14)
+    let width = 0
+    let cut = 0
+    for (const word of first.split(" ")) {
+      const w = Bun.stringWidth(word) + (cut > 0 ? 1 : 0)
+      if (cut > 0 && width + w > budget) break
+      width += w
+      cut += word.length + 1
+    }
+    const head = first.slice(0, Math.max(0, cut - 1))
+    const rest = (first.slice(Math.min(cut, first.length)) + (tail ? "\n" + tail : "")).replace(/^ +/, "")
+    if (!head && !rest) return
+    return { head, rest }
+  })
+
   const compaction = createMemo(() => props.parts.find((x) => x.type === "compaction"))
 
   return (
@@ -1416,7 +1441,38 @@ function UserMessage(props: {
             backgroundColor={hover() ? theme.backgroundElement : theme.backgroundPanel}
             flexShrink={0}
           >
-            <text fg={theme.text}>{text()}</text>
+            <Show
+              when={queuedFloat()}
+              fallback={
+                <>
+                  <text fg={theme.text}>{text()}</text>
+                  <Show when={ctx.showTimestamps()}>
+                    <text fg={theme.textMuted}>
+                      <span style={{ fg: theme.textMuted }}>
+                        {Locale.todayTimeOrDateTime(props.message.time.created)}
+                      </span>
+                    </text>
+                  </Show>
+                </>
+              }
+            >
+              {(float) => (
+                <>
+                  <box flexDirection="row" flexShrink={0}>
+                    <text fg={theme.text} flexShrink={1}>
+                      {float().head}
+                    </text>
+                    <box flexGrow={1} flexShrink={0} />
+                    <text flexShrink={0}>
+                      <span style={{ bg: color(), fg: queuedFg(), bold: true }}> QUEUED </span>
+                    </text>
+                  </box>
+                  <Show when={float().rest}>
+                    <text fg={theme.text}>{float().rest}</text>
+                  </Show>
+                </>
+              )}
+            </Show>
             <Show when={files().length}>
               <box flexDirection="row" paddingBottom={metadataVisible() ? 1 : 0} paddingTop={1} gap={1} flexWrap="wrap">
                 <For each={files()}>
@@ -1432,25 +1488,6 @@ function UserMessage(props: {
                     )
                   }}
                 </For>
-              </box>
-            </Show>
-            <Show
-              when={queued()}
-              fallback={
-                <Show when={ctx.showTimestamps()}>
-                  <text fg={theme.textMuted}>
-                    <span style={{ fg: theme.textMuted }}>
-                      {Locale.todayTimeOrDateTime(props.message.time.created)}
-                    </span>
-                  </text>
-                </Show>
-              }
-            >
-              <box flexDirection="row">
-                <box flexGrow={1} />
-                <text fg={theme.textMuted}>
-                  <span style={{ bg: color(), fg: queuedFg(), bold: true }}> QUEUED </span>
-                </text>
               </box>
             </Show>
           </box>
