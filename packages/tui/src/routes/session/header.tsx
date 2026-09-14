@@ -65,28 +65,30 @@ export function Header() {
   })
 
   return (
-    <box flexDirection="row" justifyContent="space-between" paddingLeft={1} flexShrink={0}>
-      <box flexDirection="row" gap={1} flexShrink={0}>
-        <text fg={theme.textMuted}>{directory()}</text>
-        <Show when={retry()}>
-          {(r) => (
-            <text fg={theme.warning}>
-              retrying{seconds() > 0 ? ` in ${formatDuration(seconds())}` : ""} · attempt #{r().attempt}
+    <box flexShrink={0}>
+      <box flexDirection="row" justifyContent="space-between" paddingLeft={1}>
+        <box flexDirection="row" gap={1} flexShrink={0}>
+          <text fg={theme.textMuted}>{directory()}</text>
+          <Show when={retry()}>
+            {(r) => (
+              <text fg={theme.warning}>
+                retrying{seconds() > 0 ? ` in ${formatDuration(seconds())}` : ""} · attempt #{r().attempt}
+              </text>
+            )}
+          </Show>
+        </box>
+        <Show when={usage()}>
+          {(item) => (
+            <text fg={theme.textMuted} wrapMode="none">
+              {[item().context, item().cost].filter(Boolean).join(" · ")}
             </text>
           )}
         </Show>
       </box>
-      <Show when={busy()} fallback={<box />}>
-        <box flexShrink={0}>
+      <Show when={busy()}>
+        <box position="absolute" top={0} left={0} right={0} flexDirection="row" justifyContent="center">
           <spinner color={spinner().color} frames={spinner().frames} interval={40} />
         </box>
-      </Show>
-      <Show when={usage()} fallback={<box />}>
-        {(item) => (
-          <text fg={theme.textMuted} wrapMode="none">
-            {[item().context, item().cost].filter(Boolean).join(" · ")}
-          </text>
-        )}
       </Show>
     </box>
   )
