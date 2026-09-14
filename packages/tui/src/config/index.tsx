@@ -71,6 +71,9 @@ export const Chrome = Schema.Struct({
   tools_count: Schema.optional(Schema.Boolean).annotate({
     description: "Show the registered tool count next to the MCP indicator in the home footer (default: false)",
   }),
+  placeholder: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the example placeholder text in the input (default: true)",
+  }),
 }).annotate({ description: "Cosmetic TUI chrome toggles" })
 
 export const Info = Schema.Struct({
