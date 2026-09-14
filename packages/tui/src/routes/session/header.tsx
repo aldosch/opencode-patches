@@ -1,11 +1,9 @@
 import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js"
 import type { AssistantMessage } from "@opencode-ai/sdk/v2"
 import { useDirectory } from "../../context/directory"
-import { useLocal } from "../../context/local"
 import { useRouteData } from "../../context/route"
 import { useSync } from "../../context/sync"
 import { useTheme } from "../../context/theme"
-import { createColors, createFrames } from "../../ui/spinner"
 import { formatDuration } from "../../util/format"
 import { Locale } from "../../util/locale"
 
@@ -17,7 +15,6 @@ const money = new Intl.NumberFormat("en-US", {
 export function Header() {
   const { theme } = useTheme()
   const sync = useSync()
-  const local = useLocal()
   const route = useRouteData("session")
   const directory = useDirectory()
 
@@ -61,15 +58,6 @@ export function Header() {
     return raw ? Locale.truncate(raw, 50) : undefined
   })
 
-  const spinner = createMemo(() => {
-    const agent = local.agent.current()
-    const color = agent ? local.agent.color(agent.name) : theme.border
-    return {
-      frames: createFrames({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
-      color: createColors({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
-    }
-  })
-
   return (
     <box flexDirection="row" justifyContent="space-between" paddingLeft={1} flexShrink={0}>
       <box flexDirection="row" gap={1} flexShrink={0}>
@@ -85,21 +73,13 @@ export function Header() {
           )}
         </Show>
       </box>
-      <box flexDirection="row" gap={1} flexShrink={0} alignItems="center">
-        <Show when={usage()}>
-          {(item) => (
-            <text fg={theme.textMuted} wrapMode="none">
-              {[item().context, item().cost].filter(Boolean).join(" · ")}
-            </text>
-          )}
-        </Show>
-        <Show when={busy() && usage()}>
-          <text fg={theme.textMuted}>·</text>
-        </Show>
-        <Show when={busy()}>
-          <spinner color={spinner().color} frames={spinner().frames} interval={40} />
-        </Show>
-      </box>
+      <Show when={usage()}>
+        {(item) => (
+          <text fg={theme.textMuted} wrapMode="none">
+            {[item().context, item().cost].filter(Boolean).join(" · ")}
+          </text>
+        )}
+      </Show>
     </box>
   )
 }
