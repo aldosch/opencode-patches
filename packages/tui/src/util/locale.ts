@@ -3,8 +3,8 @@ export function titlecase(str: string) {
 }
 
 const agentLabels: Record<string, string> = {
-  build: "🌱",
-  plan: "👀",
+  build: "◯",
+  plan: "◌",
 }
 
 export function agentLabel(name: string) {

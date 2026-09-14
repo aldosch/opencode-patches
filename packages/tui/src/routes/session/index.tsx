@@ -1535,6 +1535,8 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
     }
   })
 
+  const modeColor = createMemo(() => local.agent.color(props.message.agent))
+
   const duration = createMemo(() => {
     if (!final()) return 0
     if (!props.message.time.completed) return 0
@@ -1615,18 +1617,11 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
                 <spinner color={spinner().color} frames={spinner().frames} interval={40} />
               </box>
             </Show>
-            <text marginTop={1}>
-              <Show when={active()}>
-                <span style={{ fg: theme.textMuted }}>· </span>
-              </Show>
-              <Show when={props.message.error?.name === "MessageAbortedError"}>
-                <span style={{ fg: theme.textMuted }}>interrupted · </span>
-              </Show>
-              <Show when={duration()}>
-                <span style={{ fg: theme.textMuted }}>{Locale.duration(duration())} · </span>
-              </Show>
-              <span style={{ fg: theme.textMuted }}>{model()} · </span>
-              <span style={{ fg: theme.text }}>{Locale.agentLabel(props.message.mode)}</span>
+            <text fg={modeColor()} marginTop={1}>
+              <Show when={active()}>· </Show>
+              <Show when={props.message.error?.name === "MessageAbortedError"}>interrupted · </Show>
+              <Show when={duration()}>{Locale.duration(duration())} · </Show>
+              {model()} · {Locale.agentLabel(props.message.mode)}
             </text>
           </box>
         </Match>
