@@ -1592,14 +1592,14 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
           <box
             ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
             flexDirection="row"
-            justifyContent="center"
+            justifyContent="flex-end"
           >
             <text marginTop={1}>
-              <span style={{ fg: theme.text }}>{Locale.agentLabel(props.message.mode)}</span>
-              <span style={{ fg: theme.textMuted }}> · {model()}</span>
               <Show when={duration()}>
-                <span style={{ fg: theme.textMuted }}> · {Locale.duration(duration())}</span>
+                <span style={{ fg: theme.textMuted }}>{Locale.duration(duration())} · </span>
               </Show>
+              <span style={{ fg: theme.textMuted }}>{model()} · </span>
+              <span style={{ fg: theme.text }}>{Locale.agentLabel(props.message.mode)}</span>
               <Show when={props.message.error?.name === "MessageAbortedError"}>
                 <span style={{ fg: theme.textMuted }}> · interrupted</span>
               </Show>
