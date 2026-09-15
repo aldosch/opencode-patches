@@ -266,7 +266,7 @@ export function DialogSessionList() {
   })
 
   onMount(() => {
-    dialog.setSize("large")
+    dialog.setSize("fullscreen")
   })
 
   return (
@@ -275,6 +275,7 @@ export function DialogSessionList() {
       options={options()}
       skipFilter={true}
       preserveSelection={true}
+      fill={true}
       current={currentSessionID()}
       onFilter={setSearch}
       onMove={() => {

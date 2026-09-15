@@ -28,6 +28,7 @@ export interface DialogSelectProps<T> {
   emptyView?: JSX.Element
   options: DialogSelectOption<T>[]
   flat?: boolean
+  fill?: boolean
   ref?: (ref: DialogSelectRef<T>) => void
   onMove?: (option: DialogSelectOption<T>) => void
   onFilter?: (query: string) => void
@@ -613,7 +614,9 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
             scrollbarOptions={{ visible: false }}
             scrollAcceleration={scrollAcceleration()}
             ref={(r: ScrollBoxRenderable) => (scroll = r)}
-            maxHeight={height()}
+            maxHeight={props.fill ? undefined : height()}
+            flexGrow={props.fill ? 1 : undefined}
+            flexShrink={props.fill ? 1 : undefined}
           >
             <For each={grouped()}>
               {([category, options], index) => (

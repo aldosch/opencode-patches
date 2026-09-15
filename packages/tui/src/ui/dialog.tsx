@@ -14,7 +14,7 @@ import { HomeSessionDestinationProvider } from "../routes/home/session-destinati
 
 export function Dialog(
   props: ParentProps<{
-    size?: "medium" | "large" | "xlarge"
+    size?: "medium" | "large" | "xlarge" | "fullscreen"
     onClose: () => void
   }>,
 ) {
@@ -38,57 +38,91 @@ export function Dialog(
     e.stopPropagation()
   }
 
+  const onMouseDown = () => {
+    dismiss = !!renderer.getSelection()
+  }
+  const onMouseUp = () => {
+    if (dismiss) {
+      dismiss = false
+      return
+    }
+    props.onClose?.()
+  }
+  const contentMouseUp = (e: { stopPropagation(): void }) => {
+    // A selection release must bubble up to the copy-on-select handler in
+    // DialogProvider; the dismiss flag keeps it from closing the dialog.
+    if (renderer.getSelection()?.getSelectedText()) return
+    dismiss = false
+    e.stopPropagation()
+  }
+
+  // Solid runs this component once, so the size switch must be reactive: a
+  // plain early return would freeze whatever size was current at mount.
   return (
-    <box
-      onMouseDown={() => {
-        dismiss = !!renderer.getSelection()
-      }}
-      onMouseUp={() => {
-        if (dismiss) {
-          dismiss = false
-          return
-        }
-        props.onClose?.()
-      }}
-      width={dimensions().width}
-      height={dimensions().height}
-      position="absolute"
-      zIndex={3000}
-      left={0}
-      top={0}
-      backgroundColor={backgroundSolid(mode())}
-      flexDirection="column"
-    >
-      <Show when={route.data.type === "session"}>
-        <box width="100%" flexShrink={0} paddingLeft={2} paddingRight={2} onMouseUp={keepBar}>
-          <Header />
-        </box>
-      </Show>
-      <Show when={route.data.type === "home"}>
-        <box width="100%" flexShrink={0} onMouseUp={keepBar}>
-          <HomeSessionDestinationProvider>
-            <pluginRuntime.Slot name="home_footer" mode="single_winner" />
-          </HomeSessionDestinationProvider>
-        </box>
-      </Show>
-      <box flexGrow={1} alignItems="center" paddingTop={dimensions().height / 4}>
+    <Show
+      when={props.size === "fullscreen"}
+      fallback={
         <box
-          onMouseUp={(e: { stopPropagation(): void }) => {
-            // A selection release must bubble up to the copy-on-select handler in
-            // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
-            if (renderer.getSelection()?.getSelectedText()) return
-            dismiss = false
-            e.stopPropagation()
-          }}
-          width={width()}
-          maxWidth={dimensions().width - 2}
-          backgroundColor={theme.backgroundPanel}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
+          width={dimensions().width}
+          height={dimensions().height}
+          position="absolute"
+          zIndex={3000}
+          left={0}
+          top={0}
+          backgroundColor={backgroundSolid(mode())}
+          flexDirection="column"
+        >
+          <Show when={route.data.type === "session"}>
+            <box width="100%" flexShrink={0} paddingLeft={2} paddingRight={2} onMouseUp={keepBar}>
+              <Header />
+            </box>
+          </Show>
+          <Show when={route.data.type === "home"}>
+            <box width="100%" flexShrink={0} onMouseUp={keepBar}>
+              <HomeSessionDestinationProvider>
+                <pluginRuntime.Slot name="home_footer" mode="single_winner" />
+              </HomeSessionDestinationProvider>
+            </box>
+          </Show>
+          <box flexGrow={1} alignItems="center" paddingTop={dimensions().height / 4}>
+            <box
+              onMouseUp={contentMouseUp}
+              width={width()}
+              maxWidth={dimensions().width - 2}
+              backgroundColor={theme.backgroundPanel}
+              paddingTop={1}
+            >
+              {props.children}
+            </box>
+          </box>
+        </box>
+      }
+    >
+      <box
+        onMouseDown={onMouseDown}
+        onMouseUp={onMouseUp}
+        width={dimensions().width}
+        height={dimensions().height}
+        position="absolute"
+        zIndex={3000}
+        left={0}
+        top={0}
+        flexDirection="column"
+      >
+        <box
+          flexGrow={1}
+          flexDirection="column"
+          paddingLeft={2}
+          paddingRight={2}
           paddingTop={1}
+          onMouseUp={contentMouseUp}
         >
           {props.children}
         </box>
       </box>
-    </box>
+    </Show>
   )
 }
 
@@ -98,7 +132,7 @@ function init() {
       element: JSX.Element
       onClose?: () => void
     }[],
-    size: "medium" as "medium" | "large" | "xlarge",
+    size: "medium" as "medium" | "large" | "xlarge" | "fullscreen",
   })
 
   const renderer = useRenderer()
@@ -141,7 +175,10 @@ function init() {
           }
           const current = store.stack.at(-1)
           current?.onClose?.()
-          setStore("stack", store.stack.slice(0, -1))
+          batch(() => {
+            setStore("stack", store.stack.slice(0, -1))
+            if (store.stack.length === 0) setStore("size", "medium")
+          })
           refocus()
         },
       },
@@ -155,7 +192,10 @@ function init() {
           }
           const current = store.stack.at(-1)
           current?.onClose?.()
-          setStore("stack", store.stack.slice(0, -1))
+          batch(() => {
+            setStore("stack", store.stack.slice(0, -1))
+            if (store.stack.length === 0) setStore("size", "medium")
+          })
           refocus()
         },
       },
@@ -195,7 +235,7 @@ function init() {
     get size() {
       return store.size
     },
-    setSize(size: "medium" | "large" | "xlarge") {
+    setSize(size: "medium" | "large" | "xlarge" | "fullscreen") {
       setStore("size", size)
     },
   }
