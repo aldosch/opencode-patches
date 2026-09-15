@@ -64,6 +64,7 @@ export {
   DEFAULT_THEMES,
   addTheme,
   allThemes,
+  backgroundSolid,
   generateSubtleSyntax,
   generateSyntax,
   generateSystem,

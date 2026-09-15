@@ -10,6 +10,16 @@ interface AdvancedGradientOptions {
   holdFrames?: { start?: number; end?: number }
   enableFading?: boolean
   minAlpha?: number
+  blendAgainst?: RGBA
+}
+
+function blendOver(bg: RGBA, color: RGBA, alpha: number): RGBA {
+  return RGBA.fromValues(
+    bg.r * (1 - alpha) + color.r * alpha,
+    bg.g * (1 - alpha) + color.g * alpha,
+    bg.b * (1 - alpha) + color.b * alpha,
+    1,
+  )
 }
 
 interface ScannerState {
@@ -139,7 +149,7 @@ function calculateColorIndex(
 }
 
 function createKnightRiderTrail(options: AdvancedGradientOptions): ColorGenerator {
-  const { colors, defaultColor, enableFading = true, minAlpha = 0 } = options
+  const { colors, defaultColor, enableFading = true, minAlpha = 0, blendAgainst } = options
 
   // Use the provided defaultColor if it's an RGBA instance, otherwise convert/default
   // We use RGBA.fromHex for the fallback to ensure we have an RGBA object.
@@ -181,6 +191,18 @@ function createKnightRiderTrail(options: AdvancedGradientOptions): ColorGenerato
     // Combine base inactive alpha with the fade factor
     // This ensures inactiveFactor is respected while still allowing fading animation
     defaultRgba.a = baseInactiveAlpha * fadeFactor
+
+    if (blendAgainst) {
+      if (index === -1) {
+        return blendOver(blendAgainst, defaultRgba, defaultRgba.a)
+      }
+      const picked = colors[index]
+      if (!picked) {
+        return blendOver(blendAgainst, defaultRgba, defaultRgba.a)
+      }
+      const pickedRgba = picked instanceof RGBA ? picked : RGBA.fromHex(picked as string)
+      return blendOver(blendAgainst, pickedRgba, pickedRgba.a)
+    }
 
     if (index === -1) {
       return defaultRgba
@@ -262,6 +284,8 @@ export interface KnightRiderOptions {
   enableFading?: boolean
   /** Minimum alpha value when fading (default: 0, range: 0-1) */
   minAlpha?: number
+  /** Solid background to composite faded colors against; keeps the pre-transparency look when the theme background is transparent */
+  blendAgainst?: RGBA
 }
 
 /**
@@ -300,6 +324,7 @@ export function createFrames(options: KnightRiderOptions = {}): string[] {
     holdFrames: { start: holdStart, end: holdEnd },
     enableFading: options.enableFading,
     minAlpha: options.minAlpha,
+    blendAgainst: options.blendAgainst,
   }
 
   // Bidirectional cycle: Forward (width) + Hold End + Backward (width-1) + Hold Start
@@ -362,6 +387,7 @@ export function createColors(options: KnightRiderOptions = {}): ColorGenerator {
     holdFrames: { start: holdStart, end: holdEnd },
     enableFading: options.enableFading,
     minAlpha: options.minAlpha,
+    blendAgainst: options.blendAgainst,
   }
 
   return createKnightRiderTrail(trailOptions)

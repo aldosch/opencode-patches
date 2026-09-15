@@ -24,7 +24,7 @@ import { SplitBorder } from "../../ui/border"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner } from "../../component/spinner"
 import { createColors, createFrames } from "../../ui/spinner"
-import { createSyntaxStyleMemo, generateSubtleSyntax, selectedForeground, useTheme } from "../../context/theme"
+import { backgroundSolid, createSyntaxStyleMemo, generateSubtleSyntax, selectedForeground, useTheme } from "../../context/theme"
 import { BoxRenderable, ScrollBoxRenderable, addDefaultParsers, TextAttributes, RGBA } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
 import type {
@@ -1512,7 +1512,7 @@ function UserMessage(props: {
 function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; last: boolean }) {
   const ctx = use()
   const local = useLocal()
-  const { theme } = useTheme()
+  const { theme, mode } = useTheme()
   const sync = useSync()
   const messages = createMemo(() => sync.data.message[props.message.sessionID] ?? [])
   const model = createMemo(() => Model.name(ctx.providers(), props.message.providerID, props.message.modelID))
@@ -1529,9 +1529,10 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
 
   const spinner = createMemo(() => {
     const color = local.agent.color(props.message.agent)
+    const blendAgainst = backgroundSolid(mode())
     return {
-      frames: createFrames({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
-      color: createColors({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3 }),
+      frames: createFrames({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3, blendAgainst }),
+      color: createColors({ color, style: "blocks", inactiveFactor: 0.6, minAlpha: 0.3, blendAgainst }),
     }
   })
 
