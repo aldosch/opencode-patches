@@ -35,6 +35,7 @@ export function Home() {
     if (configured === "auto") return Math.max(75, Math.floor(dimensions().width * 0.7))
     return configured ?? 75
   })
+  const logoVisible = tuiConfig.chrome?.logo !== false
   let sent = false
 
   onMount(() => {
@@ -74,16 +75,16 @@ export function Home() {
       </box>
       <box flexGrow={1} alignItems="center" paddingLeft={2} paddingRight={2}>
         <box flexGrow={1} minHeight={0} />
-        <box height={4} minHeight={0} flexShrink={1} />
-        <box flexShrink={0}>
-          <Show when={tuiConfig.chrome?.logo !== false}>
+        <Show when={logoVisible}>
+          <box height={4} minHeight={0} flexShrink={1} />
+          <box flexShrink={0}>
             <pluginRuntime.Slot name="home_logo" mode="replace">
               <Logo />
             </pluginRuntime.Slot>
-          </Show>
-        </box>
-        <box height={1} minHeight={0} flexShrink={1} />
-        <box width="100%" maxWidth={promptMaxWidth()} zIndex={1000} paddingTop={1} flexShrink={0}>
+          </box>
+          <box height={1} minHeight={0} flexShrink={1} />
+        </Show>
+        <box width="100%" maxWidth={promptMaxWidth()} zIndex={1000} paddingTop={logoVisible ? 1 : 0} flexShrink={0}>
           <pluginRuntime.Slot name="home_prompt" mode="replace" ref={bind}>
             <Prompt
               ref={bind}
@@ -94,6 +95,11 @@ export function Home() {
         </box>
         <pluginRuntime.Slot name="home_bottom" />
         <box flexGrow={1} minHeight={0} />
+        <Show when={!logoVisible}>
+          <box height={3} flexShrink={0} />
+        </Show>
+        {/* Mirror the home footer bar (1 row + vertical padding) so the prompt
+            centers on the full screen, not just below the bar. */}
         <Toast />
       </box>
     </HomeSessionDestinationProvider>
