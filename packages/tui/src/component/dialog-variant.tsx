@@ -1,4 +1,4 @@
-import { createMemo } from "solid-js"
+import { createMemo, onMount } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
 import { useDialog } from "../ui/dialog"
@@ -6,6 +6,12 @@ import { useDialog } from "../ui/dialog"
 export function DialogVariant() {
   const local = useLocal()
   const dialog = useDialog()
+
+  // Reached by replacing the fullscreen model picker; a three-option list
+  // drops back to the centered form instead of inheriting fullscreen.
+  onMount(() => {
+    dialog.setSize("medium")
+  })
 
   const options = createMemo(() => {
     return [

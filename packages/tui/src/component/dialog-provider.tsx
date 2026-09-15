@@ -226,7 +226,13 @@ export function createDialogProviderOptions() {
 }
 
 export function DialogProvider() {
+  const dialog = useDialog()
   const options = createDialogProviderOptions()
+  // Reached by replacing the fullscreen model picker; drops back to the
+  // centered form rather than inheriting fullscreen without fill.
+  onMount(() => {
+    dialog.setSize("medium")
+  })
   return <DialogSelect title="Connect a provider" options={options()} />
 }
 
