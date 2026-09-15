@@ -1,8 +1,9 @@
-import { createMemo, createSignal } from "solid-js"
+import { createMemo, createSignal, onMount } from "solid-js"
 import { useLocal } from "../context/local"
 import { useSync } from "../context/sync"
 import { map, pipe, entries, sortBy } from "remeda"
 import { DialogSelect, type DialogSelectRef, type DialogSelectOption } from "../ui/dialog-select"
+import { useDialog } from "../ui/dialog"
 import { useTheme } from "../context/theme"
 import { TextAttributes } from "@opentui/core"
 import { useSDK } from "../context/sdk"
@@ -22,8 +23,13 @@ export function DialogMcp() {
   const local = useLocal()
   const sync = useSync()
   const sdk = useSDK()
+  const dialog = useDialog()
   const [, setRef] = createSignal<DialogSelectRef<unknown>>()
   const [loading, setLoading] = createSignal<string | null>(null)
+
+  onMount(() => {
+    dialog.setSize("fullscreen")
+  })
 
   const options = createMemo(() => {
     // Track sync data and loading state to trigger re-render when they change
@@ -76,6 +82,7 @@ export function DialogMcp() {
       ref={setRef}
       title="MCPs"
       options={options()}
+      fill={true}
       actions={actions()}
       onSelect={(_option) => {
         // Don't close on select, only on escape
