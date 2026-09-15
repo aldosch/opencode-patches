@@ -95,11 +95,7 @@ export function Home() {
         </box>
         <pluginRuntime.Slot name="home_bottom" />
         <box flexGrow={1} minHeight={0} />
-        <Show when={!logoVisible}>
-          <box height={3} flexShrink={0} />
-        </Show>
-        {/* Mirror the home footer bar (1 row + vertical padding) so the prompt
-            centers on the full screen, not just below the bar. */}
+        <Toast />
         <Toast />
       </box>
     </HomeSessionDestinationProvider>

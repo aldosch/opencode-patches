@@ -1,6 +1,6 @@
-import { createMemo } from "solid-js"
+import { createMemo, onMount } from "solid-js"
 import { DialogSelect, type DialogSelectRef } from "../ui/dialog-select"
-import { type DialogContext } from "../ui/dialog"
+import { useDialog, type DialogContext } from "../ui/dialog"
 import {
   COMMAND_PALETTE_COMMAND,
   formatKeyBindings,
@@ -25,6 +25,7 @@ function isSuggestedPaletteCommand(entry: PaletteCommandEntry) {
 
 export function CommandPaletteDialog() {
   const config = useTuiConfig()
+  const dialog = useDialog()
   const keymap = useOpencodeKeymap()
   const entries = useKeymapSelector((keymap: OpenTuiKeymap) => {
     const query = {
@@ -75,5 +76,9 @@ export function CommandPaletteDialog() {
     ]
   }
 
-  return <DialogSelect ref={(value) => (ref = value)} title="Commands" options={list()} />
+  onMount(() => {
+    dialog.setSize("fullscreen")
+  })
+
+  return <DialogSelect ref={(value) => (ref = value)} title="Commands" options={list()} fill={true} />
 }
