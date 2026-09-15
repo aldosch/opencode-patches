@@ -10,7 +10,7 @@ import {
 } from "@opentui/core"
 import { LANGUAGE_EXTENSIONS } from "../../util/filetype"
 import { useBindings, useCommandShortcut } from "../../keymap"
-import { useTheme } from "../../context/theme"
+import { backgroundSolid, useTheme } from "../../context/theme"
 import { useTerminalDimensions } from "@opentui/solid"
 import path from "path"
 import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
@@ -789,6 +789,7 @@ function DiffViewer(props: { api: TuiPluginApi }) {
                     loading={diff.loading}
                     error={diff.error}
                     theme={theme()}
+                    backgroundSolid={backgroundSolid(themeState.mode())}
                     focused={focus() === "files"}
                     width={FILE_TREE_WIDTH}
                     highlightedNode={highlightedFileNode()}

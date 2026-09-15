@@ -1,6 +1,6 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { batch, createContext, createEffect, onCleanup, Show, useContext, type JSX, type ParentProps } from "solid-js"
-import { useTheme } from "../context/theme"
+import { backgroundSolid, useTheme } from "../context/theme"
 import { MouseButton, Renderable } from "@opentui/core"
 import { createStore } from "solid-js/store"
 import { useToast } from "./toast"
@@ -19,7 +19,7 @@ export function Dialog(
   }>,
 ) {
   const dimensions = useTerminalDimensions()
-  const { theme } = useTheme()
+  const { theme, mode } = useTheme()
   const renderer = useRenderer()
   const route = useRoute()
   const pluginRuntime = usePluginRuntime()
@@ -56,7 +56,7 @@ export function Dialog(
       zIndex={3000}
       left={0}
       top={0}
-      backgroundColor={theme.background}
+      backgroundColor={backgroundSolid(mode())}
       flexDirection="column"
     >
       <Show when={route.data.type === "session"}>
