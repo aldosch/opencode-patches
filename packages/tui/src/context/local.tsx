@@ -497,6 +497,18 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (route.data.type === "session" && route.data.sessionID === target) return
           route.navigate({ type: "session", sessionID: target })
         },
+        cycle(direction: 1 | -1) {
+          const ordered = sync.data.session
+            .filter((x) => x.parentID === undefined)
+            .toSorted((a, b) => b.time.updated - a.time.updated)
+            .map((x) => x.id)
+          if (ordered.length < 2) return
+          const current = route.data.type === "session" ? route.data.sessionID : undefined
+          const index = current ? ordered.indexOf(current) : -1
+          const target = index === -1 ? ordered[0] : ordered[(index + direction + ordered.length) % ordered.length]
+          if (!target || target === current) return
+          route.navigate({ type: "session", sessionID: target })
+        },
       }
     }
 

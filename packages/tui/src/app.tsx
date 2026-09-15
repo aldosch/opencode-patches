@@ -101,6 +101,8 @@ const appGlobalBindingCommands = [
   "session.quick_switch.7",
   "session.quick_switch.8",
   "session.quick_switch.9",
+  "session.cycle.next",
+  "session.cycle.previous",
 ] as const
 
 const appBindingCommands = [
@@ -626,6 +628,24 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
           local.session.quickSwitch(i + 1)
         },
       })),
+      {
+        name: "session.cycle.next",
+        title: "Next session",
+        category: "Session",
+        hidden: true,
+        run: () => {
+          local.session.cycle(1)
+        },
+      },
+      {
+        name: "session.cycle.previous",
+        title: "Previous session",
+        category: "Session",
+        hidden: true,
+        run: () => {
+          local.session.cycle(-1)
+        },
+      },
       {
         name: "model.list",
         title: "Switch model",
