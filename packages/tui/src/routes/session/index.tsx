@@ -2016,7 +2016,7 @@ export function InlineToolRow(props: {
     >
       <Switch>
         <Match when={props.spinner}>
-          <Spinner color={props.color} children={props.children} />
+          <Spinner color={props.color} singleLine children={props.children} />
         </Match>
         <Match when={true}>
           <Show
@@ -2024,6 +2024,8 @@ export function InlineToolRow(props: {
               <text
                 paddingLeft={3}
                 fg={props.color}
+                wrapMode="none"
+                truncate
                 attributes={props.denied ? TextAttributes.STRIKETHROUGH : undefined}
               >
                 ~ {props.pending}
@@ -2035,6 +2037,8 @@ export function InlineToolRow(props: {
               <text
                 width={INLINE_TOOL_ICON_WIDTH}
                 fg={props.failed ? props.errorColor : (props.iconColor ?? props.color)}
+                wrapMode="none"
+                truncate
                 attributes={props.denied ? TextAttributes.STRIKETHROUGH : undefined}
               >
                 {props.icon}
@@ -2042,6 +2046,8 @@ export function InlineToolRow(props: {
               <text
                 flexGrow={1}
                 fg={props.failed ? props.errorColor : props.color}
+                wrapMode="none"
+                truncate
                 attributes={props.denied ? TextAttributes.STRIKETHROUGH : undefined}
               >
                 {props.failed && !props.complete ? (props.failure ?? props.children) : props.children}
