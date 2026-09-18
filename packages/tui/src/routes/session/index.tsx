@@ -742,7 +742,7 @@ export function Session() {
       },
     },
     {
-      title: showGenericToolOutput() ? "Hide generic tool output" : "Show generic tool output",
+      title: showGenericToolOutput() ? "Compact tool output" : "Show full tool blocks",
       value: "session.toggle.generic_tool_output",
       category: "Session",
       run: () => {
@@ -1854,6 +1854,7 @@ function GenericTool(props: ToolProps) {
   const { theme } = useTheme()
   const ctx = use()
   const output = createMemo(() => props.output?.trim() ?? "")
+  const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 3
   const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
@@ -1865,9 +1866,15 @@ function GenericTool(props: ToolProps) {
 
   return (
     <Show
-      when={props.output && ctx.showGenericToolOutput()}
+      when={props.output && (ctx.showGenericToolOutput() || open())}
       fallback={
-        <InlineTool icon="⚙" pending="Writing command…" complete={true} part={props.part}>
+        <InlineTool
+          icon="⚙"
+          pending="Writing command…"
+          complete={true}
+          part={props.part}
+          onClick={props.output ? () => setOpen(true) : undefined}
+        >
           {props.tool} {input(props.input)}
         </InlineTool>
       }
@@ -1875,11 +1882,17 @@ function GenericTool(props: ToolProps) {
       <BlockTool
         title={`# ${props.tool} ${input(props.input)}`}
         part={props.part}
-        onClick={collapsed().overflow ? () => setExpanded((prev) => !prev) : undefined}
+        onClick={
+          ctx.showGenericToolOutput()
+            ? collapsed().overflow
+              ? () => setExpanded((prev) => !prev)
+              : undefined
+            : () => setOpen(false)
+        }
       >
         <box gap={1}>
-          <text fg={theme.text}>{limited()}</text>
-          <Show when={collapsed().overflow}>
+          <text fg={theme.text}>{ctx.showGenericToolOutput() ? limited() : output()}</text>
+          <Show when={collapsed().overflow && ctx.showGenericToolOutput()}>
             <text fg={theme.textMuted}>{expanded() ? "Click to collapse" : "Click to expand"}</text>
           </Show>
         </box>
@@ -2104,6 +2117,7 @@ function Shell(props: ToolProps) {
   const ctx = use()
   const isRunning = createMemo(() => props.part.state.status === "running")
   const output = createMemo(() => stripAnsi(stringValue(props.metadata.output)?.trim() ?? ""))
+  const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 10
   const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
@@ -2129,20 +2143,38 @@ function Shell(props: ToolProps) {
 
   return (
     <Switch>
+      <Match when={!ctx.showGenericToolOutput() && !open()}>
+        <InlineTool
+          icon="$"
+          pending="Writing command…"
+          complete={stringValue(props.input.command)}
+          spinner={isRunning()}
+          part={props.part}
+          onClick={props.part.state.status !== "pending" ? () => setOpen(true) : undefined}
+        >
+          {stringValue(props.input.command)}
+        </InlineTool>
+      </Match>
       <Match when={stringValue(props.metadata.output) !== undefined}>
         <BlockTool
           title={title()}
           part={props.part}
-          onClick={collapsed().overflow ? () => setExpanded((prev) => !prev) : undefined}
+          onClick={
+            ctx.showGenericToolOutput()
+              ? collapsed().overflow
+                ? () => setExpanded((prev) => !prev)
+                : undefined
+              : () => setOpen(false)
+          }
         >
           <box gap={1}>
             <Show when={isRunning()} fallback={<text fg={theme.text}>$ {stringValue(props.input.command)}</text>}>
               <Spinner color={theme.text}>{stringValue(props.input.command)}</Spinner>
             </Show>
             <Show when={output()}>
-              <text fg={theme.text}>{limited()}</text>
+              <text fg={theme.text}>{ctx.showGenericToolOutput() ? limited() : output()}</text>
             </Show>
-            <Show when={collapsed().overflow}>
+            <Show when={collapsed().overflow && ctx.showGenericToolOutput()}>
               <text fg={theme.textMuted}>{expanded() ? "Click to collapse" : "Click to expand"}</text>
             </Show>
           </box>
@@ -2160,14 +2192,31 @@ function Shell(props: ToolProps) {
 function Write(props: ToolProps) {
   const { theme, syntax } = useTheme()
   const pathFormatter = usePathFormatter()
+  const ctx = use()
+  const [open, setOpen] = createSignal(false)
   const code = createMemo(() => {
     return stringValue(props.input.content) ?? ""
   })
 
   return (
     <Switch>
+      <Match when={!ctx.showGenericToolOutput() && !open()}>
+        <InlineTool
+          icon="←"
+          pending="Preparing write…"
+          complete={stringValue(props.input.filePath)}
+          part={props.part}
+          onClick={props.part.state.status === "completed" ? () => setOpen(true) : undefined}
+        >
+          Write {pathFormatter.format(stringValue(props.input.filePath))}
+        </InlineTool>
+      </Match>
       <Match when={props.metadata.diagnostics !== undefined}>
-        <BlockTool title={"# Wrote " + pathFormatter.format(stringValue(props.input.filePath))} part={props.part}>
+        <BlockTool
+          title={"# Wrote " + pathFormatter.format(stringValue(props.input.filePath))}
+          part={props.part}
+          onClick={ctx.showGenericToolOutput() ? undefined : () => setOpen(false)}
+        >
           <line_number fg={theme.textMuted} minWidth={3} paddingRight={1}>
             <code
               conceal={false}
@@ -2458,10 +2507,27 @@ function Edit(props: ToolProps) {
 
   const diffContent = createMemo(() => stringValue(props.metadata.diff) ?? "")
 
+  const [open, setOpen] = createSignal(false)
+
   return (
     <Switch>
+      <Match when={!ctx.showGenericToolOutput() && !open()}>
+        <InlineTool
+          icon="←"
+          pending="Preparing edit…"
+          complete={stringValue(props.input.filePath)}
+          part={props.part}
+          onClick={props.part.state.status === "completed" ? () => setOpen(true) : undefined}
+        >
+          Edit {pathFormatter.format(stringValue(props.input.filePath))} {input({ replaceAll: props.input.replaceAll })}
+        </InlineTool>
+      </Match>
       <Match when={stringValue(props.metadata.diff) !== undefined}>
-        <BlockTool title={"← Edit " + pathFormatter.format(stringValue(props.input.filePath))} part={props.part}>
+        <BlockTool
+          title={"← Edit " + pathFormatter.format(stringValue(props.input.filePath))}
+          part={props.part}
+          onClick={ctx.showGenericToolOutput() ? undefined : () => setOpen(false)}
+        >
           <box paddingLeft={1}>
             <diff
               diff={diffContent()}
@@ -2501,6 +2567,8 @@ function ApplyPatch(props: ToolProps) {
   const pathFormatter = usePathFormatter()
 
   const files = createMemo(() => parseApplyPatchFiles(props.metadata.files))
+
+  const [open, setOpen] = createSignal(false)
 
   const view = createMemo(() => {
     const diffStyle = ctx.tui.diff_style
@@ -2543,10 +2611,26 @@ function ApplyPatch(props: ToolProps) {
 
   return (
     <Switch>
+      <Match when={!ctx.showGenericToolOutput() && !open() && files().length > 0}>
+        <InlineTool
+          icon="%"
+          pending="Preparing patch…"
+          failure="Patch failed"
+          complete={props.part.state.status === "completed"}
+          part={props.part}
+          onClick={props.part.state.status === "completed" ? () => setOpen(true) : undefined}
+        >
+          Patched {files().length} file{files().length !== 1 ? "s" : ""}
+        </InlineTool>
+      </Match>
       <Match when={files().length > 0}>
         <For each={files()}>
           {(file) => (
-            <BlockTool title={title(file)} part={props.part}>
+            <BlockTool
+              title={title(file)}
+              part={props.part}
+              onClick={ctx.showGenericToolOutput() ? undefined : () => setOpen(false)}
+            >
               <Show
                 when={file.type !== "delete"}
                 fallback={
