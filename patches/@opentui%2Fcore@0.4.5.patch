@@ -1,8 +1,35 @@
 diff --git a/index.bun.js b/index.bun.js
-index 815856bd386617571e24bda7b45da694c731cd04..4dbcb45be51abb17914dc668efeb328bbf9c7784 100644
+index 815856bd386617571e24bda7b45da694c731cd04..11b5be98d199e56ea05d80f92d838d9f27dc88b8 100644
 --- a/index.bun.js
 +++ b/index.bun.js
-@@ -9552,9 +9552,6 @@ class MarkdownRenderable extends Renderable {
+@@ -8997,6 +8997,14 @@
+     if (colIdx < 0)
+       return null;
+     return { rowIdx, colIdx };
++  }
++  selectionColors() {
++    const bg = this._selectionBg ?? this._defaultFg;
++    if (!bg) {
++      return [this._selectionBg, this._selectionFg];
++    }
++    const lum = 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b;
++    return [bg, this._selectionFg ?? (lum > 0.5 ? RGBA.fromValues(0, 0, 0, 1) : RGBA.fromValues(1, 1, 1, 1))];
+   }
+   applySelectionToCells(localSelection, isStart) {
+     if (localSelection.anchorX === localSelection.focusX && localSelection.anchorY === localSelection.focusY) {
+@@ -9044,9 +9052,9 @@
+         }
+         const shouldUseSet = isStart || modeChanged || forceSet;
+         if (shouldUseSet) {
+-          cell.textBufferView.setLocalSelection(coords.anchorX, coords.anchorY, coords.focusX, coords.focusY, this._selectionBg, this._selectionFg);
++          cell.textBufferView.setLocalSelection(coords.anchorX, coords.anchorY, coords.focusX, coords.focusY, ...this.selectionColors());
+         } else {
+-          cell.textBufferView.updateLocalSelection(coords.anchorX, coords.anchorY, coords.focusX, coords.focusY, this._selectionBg, this._selectionFg);
++          cell.textBufferView.updateLocalSelection(coords.anchorX, coords.anchorY, coords.focusX, coords.focusY, ...this.selectionColors());
+         }
+       }
+     }
+@@ -9552,9 +9560,6 @@
            for (const child of token.tokens) {
              this.renderInlineTokenWithStyle(child, chunks, "markup.link.label", linkHref);
            }
@@ -16,7 +43,7 @@ diff --git a/index.node.js b/index.node.js
 index 0ddf03bf666a05f50c66bef32af65b1403ed0192..2689561978bbfff77510518b0f63b29c77aeef9d 100644
 --- a/index.node.js
 +++ b/index.node.js
-@@ -9551,9 +9551,6 @@ class MarkdownRenderable extends Renderable {
+@@ -9551,9 +9551,6 @@
            for (const child of token.tokens) {
              this.renderInlineTokenWithStyle(child, chunks, "markup.link.label", linkHref);
            }
@@ -26,3 +53,97 @@ index 0ddf03bf666a05f50c66bef32af65b1403ed0192..2689561978bbfff77510518b0f63b29c
          } else {
            chunks.push(this.createChunk("[", "markup.link", linkHref));
            for (const child of token.tokens) {
+diff --git a/chunk-bun-tkm837n2.js b/chunk-bun-tkm837n2.js
+index e5e5874f758a2e8c622ca8e9301f20c60c245546..2028ab2a776989f054529d0b47664c2af64656d8 100644
+--- a/chunk-bun-tkm837n2.js
++++ b/chunk-bun-tkm837n2.js
+@@ -2991,6 +2991,14 @@
+     this.yogaNode.markDirty();
+     this.requestRender();
+     this.emit("line-info-change");
++  }
++  selectionColors() {
++    const bg = this._selectionBg ?? this._defaultFg;
++    if (!bg) {
++      return [this._selectionBg, this._selectionFg];
++    }
++    const lum = 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b;
++    return [bg, this._selectionFg ?? (lum > 0.5 ? RGBA.fromValues(0, 0, 0, 1) : RGBA.fromValues(1, 1, 1, 1))];
+   }
+   refreshLocalSelection() {
+     if (this.lastLocalSelection) {
+@@ -3003,7 +3011,7 @@
+       this.textBufferView.resetLocalSelection();
+       return true;
+     }
+-    return this.textBufferView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg);
++    return this.textBufferView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors());
+   }
+   updateTextInfo() {
+     if (this.lastLocalSelection) {
+@@ -3041,9 +3049,9 @@
+       this.textBufferView.resetLocalSelection();
+       changed = true;
+     } else if (selection?.isStart) {
+-      changed = this.textBufferView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg);
++      changed = this.textBufferView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors());
+     } else {
+-      changed = this.textBufferView.updateLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg);
++      changed = this.textBufferView.updateLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors());
+     }
+     if (changed) {
+       this.requestRender();
+@@ -5724,6 +5732,14 @@
+   }
+   onResize(width, height) {
+     this.editorView.setViewportSize(width, height);
++  }
++  selectionColors() {
++    const bg = this._selectionBg ?? this._textColor;
++    if (!bg) {
++      return [this._selectionBg, this._selectionFg];
++    }
++    const lum = 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b;
++    return [bg, this._selectionFg ?? (lum > 0.5 ? RGBA.fromValues(0, 0, 0, 1) : RGBA.fromValues(1, 1, 1, 1))];
+   }
+   refreshLocalSelection() {
+     if (this.lastLocalSelection) {
+@@ -5736,7 +5752,7 @@
+       this.editorView.resetLocalSelection();
+       return true;
+     }
+-    return this.editorView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg, false);
++    return this.editorView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors(), false);
+   }
+   shouldStartSelection(x, y) {
+     if (!this.selectable)
+@@ -5756,9 +5772,9 @@
+       this.editorView.resetLocalSelection();
+       changed = true;
+     } else if (selection?.isStart) {
+-      changed = this.editorView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg, updateCursor, followCursor);
++      changed = this.editorView.setLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors(), updateCursor, followCursor);
+     } else {
+-      changed = this.editorView.updateLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, this._selectionBg, this._selectionFg, updateCursor, followCursor);
++      changed = this.editorView.updateLocalSelection(localSelection.anchorX, localSelection.anchorY, localSelection.focusX, localSelection.focusY, ...this.selectionColors(), updateCursor, followCursor);
+     }
+     if (changed && localSelection?.isActive && selection?.isDragging) {
+       const viewport = this.editorView.getViewport();
+diff --git a/chunk-bun-t2myhmwd.js b/chunk-bun-t2myhmwd.js
+index 701d70dea2174e98ab56f4d614e678e868561479..2b3fc02765f8ec4ecaeebb5b70f62c38b1fa8fec 100644
+--- a/chunk-bun-t2myhmwd.js
++++ b/chunk-bun-t2myhmwd.js
+@@ -10649,7 +10649,12 @@
+       selectionFg = selection2.fgColor || fg2;
+     } else {
+       const defaultBg = bg2 || RGBA.fromValues(0, 0, 0, 0);
+-      selectionFg = defaultBg.a > 0 ? defaultBg : RGBA.fromValues(0, 0, 0, 1);
++      if (defaultBg.a > 0) {
++        selectionFg = defaultBg;
++      } else {
++        const lum = fg2 ? 0.299 * fg2.r + 0.587 * fg2.g + 0.114 * fg2.b : 0.5;
++        selectionFg = lum > 0.5 ? RGBA.fromValues(0, 0, 0, 1) : RGBA.fromValues(1, 1, 1, 1);
++      }
+       selectionBg = fg2;
+     }
+     if (start > 0) {
