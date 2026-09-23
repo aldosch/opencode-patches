@@ -264,32 +264,6 @@ export function Session() {
     return messages().findLast((x) => x.role === "assistant")
   })
 
-  // A turn is one user prompt plus every assistant message it produces
-  // (each model round-trip is its own message). In steps mode the whole turn
-  // shares a single line, rendered by the first assistant message.
-  const stepTurns = createMemo(() => {
-    const list = messages()
-    const pendingIndex = pending()
-    const busy =
-      (sync.data.session_status?.[route.sessionID] ?? { type: "idle" as const }).type !== "idle"
-    const map = new Map<string, { ownerID: string; parts: Part[]; messages: AssistantMessage[]; active: boolean }>()
-    let entry: { ownerID: string; parts: Part[]; messages: AssistantMessage[]; active: boolean } | undefined
-    for (let i = 0; i < list.length; i++) {
-      const message = list[i]
-      if (message.role === "user") {
-        entry = undefined
-        continue
-      }
-      if (message.role !== "assistant") continue
-      if (!entry) entry = { ownerID: message.id, parts: [], messages: [], active: false }
-      map.set(message.id, entry)
-      entry.messages.push(message)
-      entry.parts.push(...(sync.data.part[message.id] ?? []).filter(isActivityPart))
-      if (i === pendingIndex || (busy && i === list.length - 1)) entry.active = true
-    }
-    return map
-  })
-
   const dimensions = useTerminalDimensions()
   const [sidebar, setSidebar] = kv.signal<"auto" | "hide">("sidebar", "auto")
   const [sidebarOpen, setSidebarOpen] = createSignal(false)
@@ -1350,20 +1324,11 @@ export function Session() {
                         />
                       </Match>
                       <Match when={message.role === "assistant"}>
-                        {(() => {
-                          const turn = stepTurns().get(message.id)
-                          return (
-                            <AssistantMessage
-                              last={lastAssistant()?.id === message.id}
-                              message={message as AssistantMessage}
-                              parts={sync.data.part[message.id] ?? []}
-                              turnParts={turn?.parts}
-                              turnMessages={turn?.messages}
-                              turnOwner={turn?.ownerID === message.id}
-                              turnActive={turn?.active === true}
-                            />
-                          )
-                        })()}
+                        <AssistantMessage
+                          last={lastAssistant()?.id === message.id}
+                          message={message as AssistantMessage}
+                          parts={sync.data.part[message.id] ?? []}
+                        />
                       </Match>
                     </Switch>
                   )}
@@ -1582,15 +1547,7 @@ function UserMessage(props: {
   )
 }
 
-function AssistantMessage(props: {
-  message: AssistantMessage
-  parts: Part[]
-  last: boolean
-  turnParts?: Part[]
-  turnMessages?: AssistantMessage[]
-  turnOwner?: boolean
-  turnActive?: boolean
-}) {
+function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; last: boolean }) {
   const ctx = use()
   const local = useLocal()
   const { theme, mode } = useTheme()
@@ -1613,12 +1570,39 @@ function AssistantMessage(props: {
   // owned by the turn's first assistant message. It swaps itself for the
   // current step while streaming, then becomes a one-line summary of the
   // whole run. Text parts always render; todo blocks are exempt.
-  const compactSteps = createMemo(() => ctx.activityMode() === "steps" && props.turnParts !== undefined)
-  const compactOwner = createMemo(() => compactSteps() && props.turnOwner === true)
-  const turnParts = createMemo(() => props.turnParts ?? [])
-  const turnDone = createMemo(() => !props.turnActive)
+  //
+  // A turn is one user prompt plus every assistant message it produces (each
+  // model round-trip is its own message): the run of consecutive assistants
+  // since the previous user message.
+  const turnMembers = createMemo(() => {
+    const list = messages()
+    const index = list.findIndex((m) => m.id === props.message.id)
+    if (index === -1) return undefined
+    let start = index
+    while (start > 0 && list[start - 1].role === "assistant") start--
+    const members: AssistantMessage[] = []
+    for (let i = start; i < list.length; i++) {
+      const message = list[i]
+      if (message.role !== "assistant") break
+      members.push(message)
+    }
+    return members
+  })
+  const compactSteps = createMemo(() => ctx.activityMode() === "steps")
+  const compactOwner = createMemo(() => compactSteps() && turnMembers()?.[0]?.id === props.message.id)
+  const turnParts = createMemo(() =>
+    (turnMembers() ?? []).flatMap((m) => (sync.data.part[m.id] ?? []).filter(isActivityPart)),
+  )
+  const turnActive = createMemo(() => {
+    const members = turnMembers()
+    if (!members?.length) return false
+    const busy =
+      (sync.data.session_status?.[props.message.sessionID] ?? { type: "idle" as const }).type !== "idle"
+    return busy && (members.some((m) => !m.time.completed) || props.last)
+  })
+  const turnDone = createMemo(() => !turnActive())
   const steps = createMemo(() => activitySummary(turnParts()))
-  const stepsLabel = createMemo(() => formatStepsSummary(steps(), generatedTokens(props.turnMessages ?? [])))
+  const stepsLabel = createMemo(() => formatStepsSummary(steps(), generatedTokens(turnMembers() ?? [])))
   const currentStep = createMemo(() => {
     if (!compactOwner() || turnDone()) return undefined
     const part = turnParts().at(-1)
