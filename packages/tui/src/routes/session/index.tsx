@@ -75,7 +75,13 @@ import { setPreLayoutSiblingMargin } from "../../util/layout"
 import { useTuiConfig } from "../../config"
 import { useClipboard } from "../../context/clipboard"
 import { nextThinkingMode, reasoningSummary, useThinkingMode, type ThinkingMode } from "../../context/thinking"
-import { activitySummary, formatStepsSummary, isActivityPart, type ActivityDisplayMode } from "./activity"
+import {
+  activitySummary,
+  formatStepsSummary,
+  isActivityPart,
+  thinkingTokens,
+  type ActivityDisplayMode,
+} from "./activity"
 import { getScrollAcceleration } from "../../util/scroll"
 import { collapseToolOutput } from "../../util/collapse-tool-output"
 import { usePluginRuntime } from "../../plugin/runtime"
@@ -1603,7 +1609,16 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   })
   const turnDone = createMemo(() => !turnActive())
   const steps = createMemo(() => activitySummary(turnParts()))
-  const stepsLabel = createMemo(() => formatStepsSummary(steps()))
+  const stepsLabel = createMemo(() => formatStepsSummary(steps(), thinkingTokens(turnMembers() ?? [])))
+  // The summary line carries the footer's right side (time · model · mode), so
+  // the footer row would duplicate it once the turn is done.
+  const footerMerged = createMemo(
+    () =>
+      compactOwner() &&
+      steps().count > 0 &&
+      turnDone() &&
+      props.message.error?.name !== "MessageAbortedError",
+  )
   // Narration text between tool calls belongs to the hidden section in steps
   // mode: only the turn's final text (the answer) stays visible.
   const lastTextID = createMemo(() => {
@@ -1644,7 +1659,22 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   return (
     <>
       <Show when={compactOwner() && steps().count > 0}>
-        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
+        <Show
+          when={currentStep()}
+          fallback={
+            <StepsSummary
+              label={stepsLabel()}
+              meta={
+                <text fg={modeColor()} wrapMode="none">
+                  <Show when={props.message.error?.name === "MessageAbortedError"}>interrupted · </Show>
+                  <Show when={duration()}>{Locale.duration(duration())} · </Show>
+                  {model()} {Locale.agentLabel(props.message.mode)}
+                </text>
+              }
+              onExpand={() => ctx.setActivityMode("expanded")}
+            />
+          }
+        >
           {(step) => (
             <Dynamic
               last={false}
@@ -1718,7 +1748,11 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
         </box>
       </Show>
       <Switch>
-        <Match when={props.last || final() || props.message.error?.name === "MessageAbortedError"}>
+        <Match
+          when={
+            (props.last || final() || props.message.error?.name === "MessageAbortedError") && !footerMerged()
+          }
+        >
           <box
             ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
             flexDirection="row"
@@ -1856,7 +1890,7 @@ function ReasoningHeader(props: {
   )
 }
 
-function StepsSummary(props: { label: string; onExpand: () => void }) {
+function StepsSummary(props: { label: string; meta?: JSX.Element; onExpand: () => void }) {
   const { theme } = useTheme()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
@@ -1864,6 +1898,8 @@ function StepsSummary(props: { label: string; onExpand: () => void }) {
     <box
       paddingLeft={3}
       marginTop={1}
+      flexDirection="row"
+      justifyContent="space-between"
       onMouseOver={() => setHover(true)}
       onMouseOut={() => setHover(false)}
       onMouseUp={() => {
@@ -1871,9 +1907,10 @@ function StepsSummary(props: { label: string; onExpand: () => void }) {
         props.onExpand()
       }}
     >
-      <text fg={hover() ? theme.text : theme.textMuted} wrapMode="none" truncate>
+      <text fg={hover() ? theme.text : theme.textMuted} wrapMode="none" truncate flexShrink={1}>
         {props.label}
       </text>
+      <Show when={props.meta}>{(meta) => <box flexShrink={0}>{meta()}</box>}</Show>
     </box>
   )
 }
