@@ -158,6 +158,7 @@ const sessionGlobalUnfocusedBindingCommands = ["session.first", "session.last"] 
 const context = createContext<{
   width: number
   sessionID: string
+  paused: () => boolean
   conceal: () => boolean
   thinkingMode: () => ThinkingMode
   showThinking: () => boolean
@@ -239,6 +240,11 @@ export function Session() {
     if (session()?.parentID) return []
     return children().flatMap((x) => sync.data.question[x.id] ?? [])
   })
+  const paused = createMemo(() =>
+    children().some(
+      (x) => (sync.data.permission[x.id] ?? []).length > 0 || (sync.data.question[x.id] ?? []).length > 0,
+    ),
+  )
   const visible = createMemo(() => !session()?.parentID && permissions().length === 0 && questions().length === 0)
   const disabled = createMemo(() => permissions().length > 0 || questions().length > 0)
 
@@ -1164,6 +1170,7 @@ export function Session() {
             return contentWidth()
           },
           sessionID: route.sessionID,
+          paused,
           conceal,
           thinkingMode,
           showThinking,
@@ -1524,6 +1531,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   const active = createMemo(
     () =>
       props.last &&
+      !ctx.paused() &&
       (sync.data.session_status?.[props.message.sessionID] ?? { type: "idle" as const }).type !== "idle",
   )
 
@@ -1961,7 +1969,7 @@ function InlineTool(props: {
       complete={props.complete}
       pending={props.pending}
       failure={props.failure}
-      spinner={props.spinner}
+      spinner={props.spinner && !ctx.paused()}
       separate={props.separate}
       onMouseOver={() => clickable() && setHover(true)}
       onMouseOut={() => setHover(false)}
@@ -2072,6 +2080,7 @@ function BlockTool(props: {
   part?: ToolPart
   spinner?: boolean
 }) {
+  const ctx = use()
   const { theme } = useTheme()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
@@ -2098,7 +2107,7 @@ function BlockTool(props: {
       <Show when={props.title}>
         {(title) => (
           <Show
-            when={props.spinner}
+            when={props.spinner && !ctx.paused()}
             fallback={
               <text paddingLeft={3} fg={theme.textMuted}>
                 {title()}
@@ -2174,7 +2183,7 @@ function Shell(props: ToolProps) {
           }
         >
           <box gap={1}>
-            <Show when={isRunning()} fallback={<text fg={theme.text}>$ {stringValue(props.input.command)}</text>}>
+            <Show when={isRunning() && !ctx.paused()} fallback={<text fg={theme.text}>$ {stringValue(props.input.command)}</text>}>
               <Spinner color={theme.text}>{stringValue(props.input.command)}</Spinner>
             </Show>
             <Show when={output()}>
