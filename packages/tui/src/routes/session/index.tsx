@@ -25,7 +25,7 @@ import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner } from "../../component/spinner"
 import { createColors, createFrames } from "../../ui/spinner"
 import { backgroundSolid, createSyntaxStyleMemo, generateSubtleSyntax, selectedForeground, useTheme } from "../../context/theme"
-import { BoxRenderable, ScrollBoxRenderable, addDefaultParsers, TextAttributes, RGBA } from "@opentui/core"
+import { BoxRenderable, ScrollBoxRenderable, addDefaultParsers, MouseButton, TextAttributes, RGBA, type MouseEvent } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
 import type {
   AssistantMessage,
@@ -1201,7 +1201,20 @@ export function Session() {
           tui: tuiConfig,
         }}
       >
-        <box flexDirection="row" flexGrow={1} minHeight={0}>
+        <box
+          flexDirection="row"
+          flexGrow={1}
+          minHeight={0}
+          onMouseUp={(e: MouseEvent) => {
+            // Right-click anywhere in the session view collapses the expanded
+            // activity rows back to the single step line.
+            if (e.button !== MouseButton.RIGHT) return
+            if (renderer.getSelection()?.getSelectedText()) return
+            if (activityMode() !== "expanded") return
+            setActivityMode("steps")
+            e.stopPropagation()
+          }}
+        >
           <box flexGrow={1} minHeight={0} paddingLeft={2} paddingRight={2} paddingBottom={1} gap={1}>
             <Show when={session()}>
               <Header />
