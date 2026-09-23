@@ -1604,6 +1604,13 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   const turnDone = createMemo(() => !turnActive())
   const steps = createMemo(() => activitySummary(turnParts()))
   const stepsLabel = createMemo(() => formatStepsSummary(steps()))
+  // Narration text between tool calls belongs to the hidden section in steps
+  // mode: only the turn's final text (the answer) stays visible.
+  const lastTextID = createMemo(() => {
+    if (!compactSteps()) return undefined
+    const all = (turnMembers() ?? []).flatMap((m) => sync.data.part[m.id] ?? [])
+    return all.findLast((p) => p.type === "text")?.id
+  })
   const currentStep = createMemo(() => {
     if (!compactOwner() || turnDone()) return undefined
     const part = turnParts().at(-1)
@@ -1639,7 +1646,12 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
       <For each={props.parts}>
         {(part, index) => {
           const component = createMemo(() => PART_MAPPING[part.type as keyof typeof PART_MAPPING])
-          const stepHidden = createMemo(() => compactSteps() && isActivityPart(part))
+          const stepHidden = createMemo(() => {
+            if (!compactSteps()) return false
+            if (isActivityPart(part)) return true
+            if (part.type === "text") return part.id !== lastTextID()
+            return false
+          })
           return (
             <Show when={component()}>
               <Show when={!stepHidden()}>
