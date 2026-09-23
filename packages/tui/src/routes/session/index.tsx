@@ -1643,6 +1643,18 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
 
   return (
     <>
+      <Show when={compactOwner() && steps().count > 0}>
+        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
+          {(step) => (
+            <Dynamic
+              last={false}
+              component={PART_MAPPING[step().part.type as keyof typeof PART_MAPPING]}
+              part={step().part as any}
+              message={step().message}
+            />
+          )}
+        </Show>
+      </Show>
       <For each={props.parts}>
         {(part, index) => {
           const component = createMemo(() => PART_MAPPING[part.type as keyof typeof PART_MAPPING])
@@ -1666,18 +1678,6 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
           )
         }}
       </For>
-      <Show when={compactOwner() && steps().count > 0}>
-        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
-          {(step) => (
-            <Dynamic
-              last={false}
-              component={PART_MAPPING[step().part.type as keyof typeof PART_MAPPING]}
-              part={step().part as any}
-              message={step().message}
-            />
-          )}
-        </Show>
-      </Show>
       <Show when={props.parts.some((x) => x.type === "tool" && x.tool === "task")}>
         <box paddingTop={1} paddingLeft={3}>
           <text fg={theme.text}>
