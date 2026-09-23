@@ -75,6 +75,7 @@ import { setPreLayoutSiblingMargin } from "../../util/layout"
 import { useTuiConfig } from "../../config"
 import { useClipboard } from "../../context/clipboard"
 import { nextThinkingMode, reasoningSummary, useThinkingMode, type ThinkingMode } from "../../context/thinking"
+import { activitySummary, formatStepsSummary, isActivityPart, type ActivityDisplayMode } from "./activity"
 import { getScrollAcceleration } from "../../util/scroll"
 import { collapseToolOutput } from "../../util/collapse-tool-output"
 import { usePluginRuntime } from "../../plugin/runtime"
@@ -127,6 +128,7 @@ const sessionBindingCommands = [
   "session.toggle.conceal",
   "session.toggle.timestamps",
   "session.toggle.thinking",
+  "session.toggle.activity",
   "session.toggle.actions",
   "session.toggle.scrollbar",
   "session.toggle.generic_tool_output",
@@ -161,6 +163,8 @@ const context = createContext<{
   paused: () => boolean
   conceal: () => boolean
   thinkingMode: () => ThinkingMode
+  activityMode: () => ActivityDisplayMode
+  setActivityMode: (next: ActivityDisplayMode) => void
   showThinking: () => boolean
   showTimestamps: () => boolean
   showDetails: () => boolean
@@ -266,6 +270,9 @@ export function Session() {
   const [conceal, setConceal] = createSignal(true)
   const thinking = useThinkingMode()
   const thinkingMode = thinking.mode
+  const [activity, setActivity] = kv.signal<ActivityDisplayMode>("activity_visibility", "steps")
+  const activityMode = createMemo<ActivityDisplayMode>(() => (activity() === "expanded" ? "expanded" : "steps"))
+  const setActivityMode = (next: ActivityDisplayMode) => setActivity(() => next)
   const showThinking = createMemo(() => true)
   const [timestamps, setTimestamps] = kv.signal<"hide" | "show">("timestamps", "hide")
   const [showDetails, setShowDetails] = kv.signal("tool_details_visibility", true)
@@ -730,6 +737,15 @@ export function Session() {
       },
     },
     {
+      title: activityMode() === "steps" ? "Show full activity" : "Collapse activity to one line",
+      value: "session.toggle.activity",
+      category: "Session",
+      run: () => {
+        setActivityMode(activityMode() === "steps" ? "expanded" : "steps")
+        dialog.clear()
+      },
+    },
+    {
       title: showDetails() ? "Hide tool details" : "Show tool details",
       value: "session.toggle.actions",
       category: "Session",
@@ -1173,6 +1189,8 @@ export function Session() {
           paused,
           conceal,
           thinkingMode,
+          activityMode,
+          setActivityMode,
           showThinking,
           showTimestamps,
           showDetails,
@@ -1535,6 +1553,20 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
       (sync.data.session_status?.[props.message.sessionID] ?? { type: "idle" as const }).type !== "idle",
   )
 
+  // Steps mode: every reasoning/tool part collapses into one live line that
+  // swaps itself for the current step (the newest activity part). Once the
+  // message stops streaming, that line becomes a summary of the whole run.
+  const compactSteps = createMemo(() => ctx.activityMode() === "steps")
+  const stepsDone = createMemo(() => !active())
+  const lastActivityID = createMemo(() => {
+    for (let i = props.parts.length - 1; i >= 0; i--) {
+      const part = props.parts[i]
+      if (isActivityPart(part)) return part.id
+    }
+    return undefined
+  })
+  const steps = createMemo(() => activitySummary(props.parts))
+
   const spinner = createMemo(() => {
     const color = local.agent.color(props.message.agent)
     const blendAgainst = backgroundSolid(mode())
@@ -1562,14 +1594,33 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
       <For each={props.parts}>
         {(part, index) => {
           const component = createMemo(() => PART_MAPPING[part.type as keyof typeof PART_MAPPING])
+          const summaryStep = createMemo(
+            () => compactSteps() && stepsDone() && isActivityPart(part) && part.id === lastActivityID(),
+          )
+          const stepHidden = createMemo(
+            () => compactSteps() && isActivityPart(part) && part.id !== lastActivityID(),
+          )
           return (
             <Show when={component()}>
-              <Dynamic
-                last={index() === props.parts.length - 1}
-                component={component()}
-                part={part as any}
-                message={props.message}
-              />
+              <Show
+                when={summaryStep()}
+                fallback={
+                  <Show when={!stepHidden()}>
+                    <Dynamic
+                      last={index() === props.parts.length - 1}
+                      component={component()}
+                      part={part as any}
+                      message={props.message}
+                    />
+                  </Show>
+                }
+              >
+                <StepsSummary
+                  count={steps().count}
+                  duration={steps().duration}
+                  onExpand={() => ctx.setActivityMode("expanded")}
+                />
+              </Show>
             </Show>
           )
         }}
@@ -1662,6 +1713,7 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
   // Flips independently of the parent message completing.
   const isDone = createMemo(() => props.part.time.end !== undefined)
   const inMinimal = createMemo(() => ctx.thinkingMode() === "hide")
+  const inSteps = createMemo(() => ctx.activityMode() === "steps")
   const duration = createMemo(() => {
     const end = props.part.time.end
     return end === undefined ? 0 : Math.max(0, end - props.part.time.start)
@@ -1670,7 +1722,12 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
   const syntax = createSyntaxStyleMemo(() => generateSubtleSyntax(theme))
 
   const toggle = () => {
-    if (!inMinimal() || opaque()) return
+    if (opaque()) return
+    if (inSteps()) {
+      ctx.setActivityMode("expanded")
+      return
+    }
+    if (!inMinimal()) return
     setExpanded((prev) => !prev)
   }
 
@@ -1685,15 +1742,15 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
       >
         <box onMouseUp={toggle}>
           <ReasoningHeader
-            toggleable={inMinimal() && !opaque()}
-            open={!inMinimal() || expanded()}
+            toggleable={(inMinimal() || inSteps()) && !opaque()}
+            open={(!inMinimal() && !inSteps()) || expanded()}
             done={isDone()}
             title={summary().title}
             duration={isDone() ? Locale.duration(duration()) : undefined}
             encrypted={opaque()}
           />
         </box>
-        <Show when={!opaque() && (!inMinimal() || expanded()) && summary().body}>
+        <Show when={!opaque() && ((!inMinimal() && !inSteps()) || expanded()) && summary().body}>
           <box paddingLeft={inMinimal() ? 2 : 0} marginTop={1}>
             <code
               filetype="markdown"
@@ -1743,6 +1800,28 @@ function ReasoningHeader(props: {
         </text>
       </Match>
     </Switch>
+  )
+}
+
+function StepsSummary(props: { count: number; duration: number; onExpand: () => void }) {
+  const { theme } = useTheme()
+  const renderer = useRenderer()
+  const [hover, setHover] = createSignal(false)
+  return (
+    <box
+      paddingLeft={3}
+      marginTop={1}
+      onMouseOver={() => setHover(true)}
+      onMouseOut={() => setHover(false)}
+      onMouseUp={() => {
+        if (renderer.getSelection()?.getSelectedText()) return
+        props.onExpand()
+      }}
+    >
+      <text fg={hover() ? theme.text : theme.textMuted} wrapMode="none" truncate>
+        ✓ {formatStepsSummary(props.count, props.duration)}
+      </text>
+    </box>
   )
 }
 
@@ -1946,7 +2025,7 @@ function InlineTool(props: {
   )
 
   const failed = createMemo(() => Boolean(error() && !denied()))
-  const clickable = createMemo(() => Boolean(props.onClick || failed()))
+  const clickable = createMemo(() => Boolean(props.onClick || failed()) || ctx.activityMode() === "steps")
   const fg = createMemo(() => {
     if (props.color) return props.color
     if (permission()) return theme.warning
@@ -1975,6 +2054,12 @@ function InlineTool(props: {
       onMouseOut={() => setHover(false)}
       onMouseUp={() => {
         if (renderer.getSelection()?.getSelectedText()) return
+        // Steps mode renders only the current step, so a click expands the
+        // activity stream instead of the individual tool block.
+        if (ctx.activityMode() === "steps") {
+          ctx.setActivityMode("expanded")
+          return
+        }
         if (failed()) {
           setErrorExpanded((value) => !value)
           return
