@@ -264,6 +264,31 @@ export function Session() {
     return messages().findLast((x) => x.role === "assistant")
   })
 
+  // A turn is one user prompt plus every assistant message it produces
+  // (each model round-trip is its own message). In steps mode the whole turn
+  // shares a single line, rendered by the first assistant message.
+  const stepTurns = createMemo(() => {
+    const list = messages()
+    const pendingIndex = pending()
+    const busy =
+      (sync.data.session_status?.[route.sessionID] ?? { type: "idle" as const }).type !== "idle"
+    const map = new Map<string, { ownerID: string; parts: Part[]; active: boolean }>()
+    let entry: { ownerID: string; parts: Part[]; active: boolean } | undefined
+    for (let i = 0; i < list.length; i++) {
+      const message = list[i]
+      if (message.role === "user") {
+        entry = undefined
+        continue
+      }
+      if (message.role !== "assistant") continue
+      if (!entry) entry = { ownerID: message.id, parts: [], active: false }
+      map.set(message.id, entry)
+      entry.parts.push(...(sync.data.part[message.id] ?? []).filter(isActivityPart))
+      if (i === pendingIndex || (busy && i === list.length - 1)) entry.active = true
+    }
+    return map
+  })
+
   const dimensions = useTerminalDimensions()
   const [sidebar, setSidebar] = kv.signal<"auto" | "hide">("sidebar", "auto")
   const [sidebarOpen, setSidebarOpen] = createSignal(false)
@@ -1324,11 +1349,19 @@ export function Session() {
                         />
                       </Match>
                       <Match when={message.role === "assistant"}>
-                        <AssistantMessage
-                          last={lastAssistant()?.id === message.id}
-                          message={message as AssistantMessage}
-                          parts={sync.data.part[message.id] ?? []}
-                        />
+                        {(() => {
+                          const turn = stepTurns().get(message.id)
+                          return (
+                            <AssistantMessage
+                              last={lastAssistant()?.id === message.id}
+                              message={message as AssistantMessage}
+                              parts={sync.data.part[message.id] ?? []}
+                              turnParts={turn?.parts}
+                              turnOwner={turn?.ownerID === message.id}
+                              turnActive={turn?.active === true}
+                            />
+                          )
+                        })()}
                       </Match>
                     </Switch>
                   )}
@@ -1547,7 +1580,14 @@ function UserMessage(props: {
   )
 }
 
-function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; last: boolean }) {
+function AssistantMessage(props: {
+  message: AssistantMessage
+  parts: Part[]
+  last: boolean
+  turnParts?: Part[]
+  turnOwner?: boolean
+  turnActive?: boolean
+}) {
   const ctx = use()
   const local = useLocal()
   const { theme, mode } = useTheme()
@@ -1566,19 +1606,22 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
       (sync.data.session_status?.[props.message.sessionID] ?? { type: "idle" as const }).type !== "idle",
   )
 
-  // Steps mode: every reasoning/tool part collapses into one live line that
-  // swaps itself for the current step (the newest activity part). Once the
-  // message stops streaming, that line becomes a summary of the whole run.
-  const compactSteps = createMemo(() => ctx.activityMode() === "steps")
-  const stepsDone = createMemo(() => !active())
-  const lastActivityID = createMemo(() => {
-    for (let i = props.parts.length - 1; i >= 0; i--) {
-      const part = props.parts[i]
-      if (isActivityPart(part)) return part.id
-    }
-    return undefined
+  // Steps mode: the turn's reasoning/tool parts collapse into one live line
+  // owned by the turn's first assistant message. It swaps itself for the
+  // current step while streaming, then becomes a one-line summary of the
+  // whole run. Text parts always render; todo blocks are exempt.
+  const compactSteps = createMemo(() => ctx.activityMode() === "steps" && props.turnParts !== undefined)
+  const compactOwner = createMemo(() => compactSteps() && props.turnOwner === true)
+  const turnParts = createMemo(() => props.turnParts ?? [])
+  const turnDone = createMemo(() => !props.turnActive)
+  const steps = createMemo(() => activitySummary(turnParts()))
+  const currentStep = createMemo(() => {
+    if (!compactOwner() || turnDone()) return undefined
+    const part = turnParts().at(-1)
+    if (!part) return undefined
+    const message = messages().find((m) => m.id === part.messageID)
+    return message ? { part, message: message as AssistantMessage } : undefined
   })
-  const steps = createMemo(() => activitySummary(props.parts))
 
   const spinner = createMemo(() => {
     const color = local.agent.color(props.message.agent)
@@ -1604,34 +1647,39 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
 
   return (
     <>
+      <Show when={compactOwner() && steps().count > 0}>
+        <Show
+          when={currentStep()}
+          fallback={
+            <StepsSummary
+              count={steps().count}
+              duration={steps().duration}
+              onExpand={() => ctx.setActivityMode("expanded")}
+            />
+          }
+        >
+          {(step) => (
+            <Dynamic
+              last={false}
+              component={PART_MAPPING[step().part.type as keyof typeof PART_MAPPING]}
+              part={step().part as any}
+              message={step().message}
+            />
+          )}
+        </Show>
+      </Show>
       <For each={props.parts}>
         {(part, index) => {
           const component = createMemo(() => PART_MAPPING[part.type as keyof typeof PART_MAPPING])
-          const summaryStep = createMemo(
-            () => compactSteps() && stepsDone() && isActivityPart(part) && part.id === lastActivityID(),
-          )
-          const stepHidden = createMemo(
-            () => compactSteps() && isActivityPart(part) && part.id !== lastActivityID(),
-          )
+          const stepHidden = createMemo(() => compactSteps() && isActivityPart(part))
           return (
             <Show when={component()}>
-              <Show
-                when={summaryStep()}
-                fallback={
-                  <Show when={!stepHidden()}>
-                    <Dynamic
-                      last={index() === props.parts.length - 1}
-                      component={component()}
-                      part={part as any}
-                      message={props.message}
-                    />
-                  </Show>
-                }
-              >
-                <StepsSummary
-                  count={steps().count}
-                  duration={steps().duration}
-                  onExpand={() => ctx.setActivityMode("expanded")}
+              <Show when={!stepHidden()}>
+                <Dynamic
+                  last={index() === props.parts.length - 1}
+                  component={component()}
+                  part={part as any}
+                  message={props.message}
                 />
               </Show>
             </Show>
