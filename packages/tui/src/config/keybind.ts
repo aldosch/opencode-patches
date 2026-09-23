@@ -151,7 +151,7 @@ export const Definitions = {
   messages_toggle_conceal: keybind("<leader>h", "Toggle code block concealment in messages"),
   tool_details: keybind("none", "Toggle tool details visibility"),
   display_thinking: keybind("none", "Toggle thinking blocks visibility"),
-  session_toggle_activity: keybind("f3", "Collapse activity to a single live step line"),
+  session_toggle_activity: keybind("alt+v", "Collapse activity to a single live step line"),
 
   prompt_submit: keybind("none", "Submit prompt"),
   prompt_editor_context_clear: keybind("none", "Clear editor context"),
