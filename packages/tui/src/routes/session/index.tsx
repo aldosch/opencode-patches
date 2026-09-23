@@ -1567,9 +1567,10 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   )
 
   // Steps mode: the turn's reasoning/tool parts collapse into one live line
-  // owned by the turn's first assistant message. It swaps itself for the
-  // current step while streaming, then becomes a one-line summary of the
-  // whole run. Text parts always render; todo blocks are exempt.
+  // owned by the turn's last assistant message, rendered after its text. It
+  // swaps itself for the current step while streaming, then becomes a
+  // one-line summary of the whole run. Text parts always render; todo blocks
+  // are exempt.
   //
   // A turn is one user prompt plus every assistant message it produces (each
   // model round-trip is its own message): the run of consecutive assistants
@@ -1589,7 +1590,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
     return members
   })
   const compactSteps = createMemo(() => ctx.activityMode() === "steps")
-  const compactOwner = createMemo(() => compactSteps() && turnMembers()?.[0]?.id === props.message.id)
+  const compactOwner = createMemo(() => compactSteps() && turnMembers()?.at(-1)?.id === props.message.id)
   const turnParts = createMemo(() =>
     (turnMembers() ?? []).flatMap((m) => (sync.data.part[m.id] ?? []).filter(isActivityPart)),
   )
@@ -1635,18 +1636,6 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
 
   return (
     <>
-      <Show when={compactOwner() && steps().count > 0}>
-        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
-          {(step) => (
-            <Dynamic
-              last={false}
-              component={PART_MAPPING[step().part.type as keyof typeof PART_MAPPING]}
-              part={step().part as any}
-              message={step().message}
-            />
-          )}
-        </Show>
-      </Show>
       <For each={props.parts}>
         {(part, index) => {
           const component = createMemo(() => PART_MAPPING[part.type as keyof typeof PART_MAPPING])
@@ -1665,6 +1654,18 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
           )
         }}
       </For>
+      <Show when={compactOwner() && steps().count > 0}>
+        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
+          {(step) => (
+            <Dynamic
+              last={false}
+              component={PART_MAPPING[step().part.type as keyof typeof PART_MAPPING]}
+              part={step().part as any}
+              message={step().message}
+            />
+          )}
+        </Show>
+      </Show>
       <Show when={props.parts.some((x) => x.type === "tool" && x.tool === "task")}>
         <box paddingTop={1} paddingLeft={3}>
           <text fg={theme.text}>
