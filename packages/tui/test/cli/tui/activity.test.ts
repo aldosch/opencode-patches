@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { AssistantMessage, Part } from "@opencode-ai/sdk/v2"
-import { activitySummary, formatStepsSummary, generatedTokens, isActivityPart } from "../../../src/routes/session/activity"
+import type { Part } from "@opencode-ai/sdk/v2"
+import { activitySummary, formatStepsSummary, isActivityPart } from "../../../src/routes/session/activity"
 
 const reasoning = (id: string, start: number, end?: number): Part =>
   ({ id, type: "reasoning", text: "thinking", time: { start, end } }) as Part
@@ -21,9 +21,6 @@ const tool = (
 
 const failedTool = (id: string, start: number, end: number): Part =>
   ({ id, type: "tool", callID: id, tool: "bash", state: { status: "error", input: {}, error: "boom", time: { start, end } } }) as Part
-
-const assistant = (id: string, output: number, reasoning: number): AssistantMessage =>
-  ({ id, role: "assistant", tokens: { input: 0, output, reasoning, cache: { read: 0, write: 0 } } }) as AssistantMessage
 
 describe("isActivityPart", () => {
   test("counts reasoning and tool parts as activity", () => {
@@ -69,29 +66,17 @@ describe("activitySummary", () => {
   })
 })
 
-describe("generatedTokens", () => {
-  test("sums output and reasoning tokens across turn messages", () => {
-    expect(generatedTokens([assistant("a1", 100, 200), assistant("a2", 50, 0)])).toBe(350)
-  })
-
-  test("returns zero for an empty turn", () => {
-    expect(generatedTokens([])).toBe(0)
-  })
-})
-
 describe("formatStepsSummary", () => {
   test("joins the interesting segments in order", () => {
-    expect(
-      formatStepsSummary({ count: 7, duration: 72_000, tools: 6, failures: 1, thinking: 8400 }, 2300),
-    ).toBe("6 tools · 1 failed · 8.4s thinking · 2.3K tok · 1m 12s")
+    expect(formatStepsSummary({ count: 7, duration: 72_000, tools: 6, failures: 1, thinking: 8400 })).toBe(
+      "6 tools · 1 failed · 8.4s thinking",
+    )
   })
 
   test("omits empty segments and pluralizes", () => {
-    expect(formatStepsSummary({ count: 1, duration: 250, tools: 0, failures: 0, thinking: 250 }, 0)).toBe(
+    expect(formatStepsSummary({ count: 1, duration: 250, tools: 0, failures: 0, thinking: 250 })).toBe(
       "250ms thinking",
     )
-    expect(formatStepsSummary({ count: 1, duration: 1000, tools: 1, failures: 0, thinking: 0 }, 0)).toBe(
-      "1 tool · 1.0s",
-    )
+    expect(formatStepsSummary({ count: 1, duration: 1000, tools: 1, failures: 0, thinking: 0 })).toBe("1 tool")
   })
 })

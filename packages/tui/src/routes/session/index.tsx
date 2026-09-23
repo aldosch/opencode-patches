@@ -75,7 +75,7 @@ import { setPreLayoutSiblingMargin } from "../../util/layout"
 import { useTuiConfig } from "../../config"
 import { useClipboard } from "../../context/clipboard"
 import { nextThinkingMode, reasoningSummary, useThinkingMode, type ThinkingMode } from "../../context/thinking"
-import { activitySummary, formatStepsSummary, generatedTokens, isActivityPart, type ActivityDisplayMode } from "./activity"
+import { activitySummary, formatStepsSummary, isActivityPart, type ActivityDisplayMode } from "./activity"
 import { getScrollAcceleration } from "../../util/scroll"
 import { collapseToolOutput } from "../../util/collapse-tool-output"
 import { usePluginRuntime } from "../../plugin/runtime"
@@ -1602,7 +1602,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   })
   const turnDone = createMemo(() => !turnActive())
   const steps = createMemo(() => activitySummary(turnParts()))
-  const stepsLabel = createMemo(() => formatStepsSummary(steps(), generatedTokens(turnMembers() ?? [])))
+  const stepsLabel = createMemo(() => formatStepsSummary(steps()))
   const currentStep = createMemo(() => {
     if (!compactOwner() || turnDone()) return undefined
     const part = turnParts().at(-1)
@@ -1859,7 +1859,7 @@ function StepsSummary(props: { label: string; onExpand: () => void }) {
       }}
     >
       <text fg={hover() ? theme.text : theme.textMuted} wrapMode="none" truncate>
-        ✓ {props.label}
+        {props.label}
       </text>
     </box>
   )
