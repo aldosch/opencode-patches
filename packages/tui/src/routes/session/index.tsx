@@ -75,7 +75,7 @@ import { setPreLayoutSiblingMargin } from "../../util/layout"
 import { useTuiConfig } from "../../config"
 import { useClipboard } from "../../context/clipboard"
 import { nextThinkingMode, reasoningSummary, useThinkingMode, type ThinkingMode } from "../../context/thinking"
-import { activitySummary, formatStepsSummary, isActivityPart, type ActivityDisplayMode } from "./activity"
+import { activitySummary, formatStepsSummary, generatedTokens, isActivityPart, type ActivityDisplayMode } from "./activity"
 import { getScrollAcceleration } from "../../util/scroll"
 import { collapseToolOutput } from "../../util/collapse-tool-output"
 import { usePluginRuntime } from "../../plugin/runtime"
@@ -272,8 +272,8 @@ export function Session() {
     const pendingIndex = pending()
     const busy =
       (sync.data.session_status?.[route.sessionID] ?? { type: "idle" as const }).type !== "idle"
-    const map = new Map<string, { ownerID: string; parts: Part[]; active: boolean }>()
-    let entry: { ownerID: string; parts: Part[]; active: boolean } | undefined
+    const map = new Map<string, { ownerID: string; parts: Part[]; messages: AssistantMessage[]; active: boolean }>()
+    let entry: { ownerID: string; parts: Part[]; messages: AssistantMessage[]; active: boolean } | undefined
     for (let i = 0; i < list.length; i++) {
       const message = list[i]
       if (message.role === "user") {
@@ -281,8 +281,9 @@ export function Session() {
         continue
       }
       if (message.role !== "assistant") continue
-      if (!entry) entry = { ownerID: message.id, parts: [], active: false }
+      if (!entry) entry = { ownerID: message.id, parts: [], messages: [], active: false }
       map.set(message.id, entry)
+      entry.messages.push(message)
       entry.parts.push(...(sync.data.part[message.id] ?? []).filter(isActivityPart))
       if (i === pendingIndex || (busy && i === list.length - 1)) entry.active = true
     }
@@ -1357,6 +1358,7 @@ export function Session() {
                               message={message as AssistantMessage}
                               parts={sync.data.part[message.id] ?? []}
                               turnParts={turn?.parts}
+                              turnMessages={turn?.messages}
                               turnOwner={turn?.ownerID === message.id}
                               turnActive={turn?.active === true}
                             />
@@ -1585,6 +1587,7 @@ function AssistantMessage(props: {
   parts: Part[]
   last: boolean
   turnParts?: Part[]
+  turnMessages?: AssistantMessage[]
   turnOwner?: boolean
   turnActive?: boolean
 }) {
@@ -1615,6 +1618,7 @@ function AssistantMessage(props: {
   const turnParts = createMemo(() => props.turnParts ?? [])
   const turnDone = createMemo(() => !props.turnActive)
   const steps = createMemo(() => activitySummary(turnParts()))
+  const stepsLabel = createMemo(() => formatStepsSummary(steps(), generatedTokens(props.turnMessages ?? [])))
   const currentStep = createMemo(() => {
     if (!compactOwner() || turnDone()) return undefined
     const part = turnParts().at(-1)
@@ -1648,16 +1652,7 @@ function AssistantMessage(props: {
   return (
     <>
       <Show when={compactOwner() && steps().count > 0}>
-        <Show
-          when={currentStep()}
-          fallback={
-            <StepsSummary
-              count={steps().count}
-              duration={steps().duration}
-              onExpand={() => ctx.setActivityMode("expanded")}
-            />
-          }
-        >
+        <Show when={currentStep()} fallback={<StepsSummary label={stepsLabel()} onExpand={() => ctx.setActivityMode("expanded")} />}>
           {(step) => (
             <Dynamic
               last={false}
@@ -1864,7 +1859,7 @@ function ReasoningHeader(props: {
   )
 }
 
-function StepsSummary(props: { count: number; duration: number; onExpand: () => void }) {
+function StepsSummary(props: { label: string; onExpand: () => void }) {
   const { theme } = useTheme()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
@@ -1880,7 +1875,7 @@ function StepsSummary(props: { count: number; duration: number; onExpand: () => 
       }}
     >
       <text fg={hover() ? theme.text : theme.textMuted} wrapMode="none" truncate>
-        ✓ {formatStepsSummary(props.count, props.duration)}
+        ✓ {props.label}
       </text>
     </box>
   )
