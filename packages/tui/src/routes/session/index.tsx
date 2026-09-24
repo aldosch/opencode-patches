@@ -2342,7 +2342,7 @@ function Shell(props: ToolProps) {
           part={props.part}
           onClick={props.part.state.status !== "pending" ? () => setOpen(true) : undefined}
         >
-          {stringValue(props.input.command)}
+          {singleLine(stringValue(props.input.command) ?? "")}
         </InlineTool>
       </Match>
       <Match when={stringValue(props.metadata.output) !== undefined}>
@@ -2372,7 +2372,7 @@ function Shell(props: ToolProps) {
       </Match>
       <Match when={true}>
         <InlineTool icon="$" pending="Writing command…" complete={stringValue(props.input.command)} part={props.part}>
-          {stringValue(props.input.command)}
+          {singleLine(stringValue(props.input.command) ?? "")}
         </InlineTool>
       </Match>
     </Switch>
@@ -2935,13 +2935,19 @@ function Diagnostics(props: { diagnostics: unknown; filePath: string }) {
   )
 }
 
+// Inline tool rows are one line tall: embedded newlines would still break
+// lines despite wrapMode="none", shifting the layout while the agent works.
+function singleLine(value: string) {
+  return value.replace(/\s*\n+\s*/g, " ").trim()
+}
+
 function input(input: Record<string, unknown>, omit?: string[]): string {
   const primitives = Object.entries(input).filter(([key, value]) => {
     if (omit?.includes(key)) return false
     return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
   })
   if (primitives.length === 0) return ""
-  return `[${primitives.map(([key, value]) => `${key}=${value}`).join(", ")}]`
+  return `[${primitives.map(([key, value]) => `${key}=${singleLine(String(value))}`).join(", ")}]`
 }
 
 function stringValue(value: unknown) {
