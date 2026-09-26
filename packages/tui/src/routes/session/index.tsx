@@ -1894,7 +1894,6 @@ function StepsSummary(props: { label: string; meta?: JSX.Element; onExpand: () =
   const [hover, setHover] = createSignal(false)
   return (
     <box
-      paddingLeft={3}
       marginTop={1}
       flexDirection="row"
       justifyContent="space-between"
@@ -1918,7 +1917,7 @@ function TextPart(props: { last: boolean; part: TextPart; message: AssistantMess
   const { theme, syntax } = useTheme()
   return (
     <Show when={props.part.text.trim()}>
-      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} paddingLeft={3} marginTop={1} flexShrink={0}>
+      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} marginTop={1} flexShrink={0}>
         <markdown
           syntaxStyle={syntax()}
           streaming={true}
