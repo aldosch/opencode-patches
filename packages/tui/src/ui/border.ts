@@ -19,3 +19,13 @@ export const SplitBorder = {
     vertical: "┃",
   },
 }
+
+// Left accent bar drawn as a half block so its edge sits exactly on the text
+// margin (a │/┃ glyph centers in its cell and reads ~half a cell right).
+export const AccentBorder = {
+  border: ["left" as const],
+  customBorderChars: {
+    ...EmptyBorder,
+    vertical: "▌",
+  },
+}
