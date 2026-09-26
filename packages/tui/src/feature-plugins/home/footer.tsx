@@ -101,8 +101,6 @@ function View(props: { api: TuiPluginApi }) {
       width="100%"
       paddingTop={1}
       paddingBottom={1}
-      paddingLeft={2}
-      paddingRight={2}
       flexDirection="row"
       flexShrink={0}
       gap={2}

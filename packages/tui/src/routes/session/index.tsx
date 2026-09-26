@@ -296,7 +296,7 @@ export function Session() {
     return false
   })
   const showTimestamps = createMemo(() => timestamps() === "show")
-  const contentWidth = createMemo(() => dimensions().width - (sidebarVisible() ? 42 : 0) - 4)
+  const contentWidth = createMemo(() => dimensions().width - (sidebarVisible() ? 42 : 0))
   const providers = createMemo(() => Model.index(sync.data.provider))
 
   const scrollAcceleration = createMemo(() => getScrollAcceleration(tuiConfig))
@@ -1221,7 +1221,7 @@ export function Session() {
             e.stopPropagation()
           }}
         >
-          <box flexGrow={1} minHeight={0} paddingLeft={2} paddingRight={2} paddingBottom={1} gap={1}>
+          <box flexGrow={1} minHeight={0} paddingBottom={1} gap={1}>
             <Show when={session()}>
               <Header />
               <scrollbox
@@ -1444,9 +1444,8 @@ function UserMessage(props: {
     const nl = raw.indexOf("\n")
     const first = nl === -1 ? raw : raw.slice(0, nl)
     const tail = nl === -1 ? "" : raw.slice(nl + 1)
-    // ctx.width minus the left border (1) and content padding (2), then the
-    // badge (8), a gap (1), and a small safety margin
-    const budget = Math.max(8, ctx.width - 14)
+    // ctx.width minus the badge (8), a gap (1), and a small safety margin
+    const budget = Math.max(8, ctx.width - 10)
     let width = 0
     let cut = 0
     for (const word of first.split(" ")) {
@@ -2034,7 +2033,7 @@ function GenericTool(props: ToolProps) {
   const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 3
-  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
+  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 2))
   const collapsed = createMemo(() => collapseToolOutput(output(), maxLines, maxChars()))
   const limited = createMemo(() => {
     if (expanded() || !collapsed().overflow) return output()
@@ -2310,7 +2309,7 @@ function Shell(props: ToolProps) {
   const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 10
-  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
+  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 2))
   const collapsed = createMemo(() => collapseToolOutput(output(), maxLines, maxChars()))
   const limited = createMemo(() => {
     if (expanded() || !collapsed().overflow) return output()
@@ -2642,7 +2641,7 @@ function Execute(props: ToolProps) {
   const calls = createMemo(() => executeCalls(props.metadata.toolCalls))
   const output = createMemo(() => stripAnsi(props.output?.trim() ?? ""))
   const hasRuntimeError = createMemo(() => props.metadata.error === true)
-  const outputPreview = createMemo(() => collapseToolOutput(output(), 4, 4 * Math.max(20, ctx.width - 6)).output)
+  const outputPreview = createMemo(() => collapseToolOutput(output(), 4, 4 * Math.max(20, ctx.width - 2)).output)
   const showOutput = createMemo(() => output() && hasRuntimeError())
   const content = createMemo(() => {
     const lines = ["execute"]
