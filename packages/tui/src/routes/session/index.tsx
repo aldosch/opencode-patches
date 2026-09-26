@@ -1221,7 +1221,7 @@ export function Session() {
             e.stopPropagation()
           }}
         >
-          <box flexGrow={1} minHeight={0} gap={1}>
+          <box flexGrow={1} minHeight={0} paddingBottom={1} gap={1}>
             <Show when={session()}>
               <Header />
               <scrollbox
