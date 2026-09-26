@@ -73,7 +73,7 @@ export function Home() {
       <box width="100%" flexShrink={0}>
         <pluginRuntime.Slot name="home_footer" mode="single_winner" />
       </box>
-      <box flexGrow={1} alignItems="center">
+      <box flexGrow={1} alignItems="center" paddingLeft={2} paddingRight={2}>
         <box flexGrow={1} minHeight={0} />
         <Show when={logoVisible}>
           <box height={4} minHeight={0} flexShrink={1} />

@@ -20,7 +20,7 @@ import { useRoute, useRouteData } from "../../context/route"
 import { useProject } from "../../context/project"
 import { useSync } from "../../context/sync"
 import { useEvent } from "../../context/event"
-import { AccentBorder } from "../../ui/border"
+import { SplitBorder } from "../../ui/border"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner } from "../../component/spinner"
 import { createColors, createFrames } from "../../ui/spinner"
@@ -296,7 +296,7 @@ export function Session() {
     return false
   })
   const showTimestamps = createMemo(() => timestamps() === "show")
-  const contentWidth = createMemo(() => dimensions().width - (sidebarVisible() ? 42 : 0))
+  const contentWidth = createMemo(() => dimensions().width - (sidebarVisible() ? 42 : 0) - 4)
   const providers = createMemo(() => Model.index(sync.data.provider))
 
   const scrollAcceleration = createMemo(() => getScrollAcceleration(tuiConfig))
@@ -1221,7 +1221,7 @@ export function Session() {
             e.stopPropagation()
           }}
         >
-          <box flexGrow={1} minHeight={0} paddingBottom={1} gap={1}>
+          <box flexGrow={1} minHeight={0} paddingLeft={2} paddingRight={2} paddingBottom={1} gap={1}>
             <Show when={session()}>
               <Header />
               <scrollbox
@@ -1242,6 +1242,7 @@ export function Session() {
                 flexGrow={1}
                 scrollAcceleration={scrollAcceleration()}
               >
+                <box height={1} />
                 <For each={messages()}>
                   {(message, index) => (
                     <Switch>
@@ -1270,7 +1271,7 @@ export function Session() {
                               marginTop={1}
                               flexShrink={0}
                               border={["left"]}
-                              customBorderChars={AccentBorder.customBorderChars}
+                              customBorderChars={SplitBorder.customBorderChars}
                               borderColor={theme.backgroundPanel}
                             >
                               <box
@@ -1443,8 +1444,9 @@ function UserMessage(props: {
     const nl = raw.indexOf("\n")
     const first = nl === -1 ? raw : raw.slice(0, nl)
     const tail = nl === -1 ? "" : raw.slice(nl + 1)
-    // ctx.width minus the badge (8), a gap (1), and a small safety margin
-    const budget = Math.max(8, ctx.width - 10)
+    // ctx.width minus the left border (1) and content padding (2), then the
+    // badge (8), a gap (1), and a small safety margin
+    const budget = Math.max(8, ctx.width - 14)
     let width = 0
     let cut = 0
     for (const word of first.split(" ")) {
@@ -1469,7 +1471,7 @@ function UserMessage(props: {
           ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
           border={["left"]}
           borderColor={color()}
-          customBorderChars={AccentBorder.customBorderChars}
+          customBorderChars={SplitBorder.customBorderChars}
           marginTop={props.index === 0 ? 0 : 1}
         >
           <box
@@ -1707,7 +1709,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
         }}
       </For>
       <Show when={props.parts.some((x) => x.type === "tool" && x.tool === "task") && !compactSteps()}>
-        <box paddingTop={1}>
+        <box paddingTop={1} paddingLeft={3}>
           <text fg={theme.text}>
             {childShortcut()}
             <span style={{ fg: theme.textMuted }}> view subagents</span>
@@ -1739,7 +1741,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
           paddingLeft={2}
           marginTop={1}
           backgroundColor={theme.backgroundPanel}
-          customBorderChars={AccentBorder.customBorderChars}
+          customBorderChars={SplitBorder.customBorderChars}
           borderColor={theme.error}
         >
           <text fg={theme.textMuted}>{errorMessage(props.message.error)}</text>
@@ -1820,6 +1822,7 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
     <Show when={content() || opaque()}>
       <box
         ref={(el: BoxRenderable) => alwaysSeparate.add(el)}
+        paddingLeft={3}
         marginTop={1}
         flexDirection="column"
         flexShrink={0}
@@ -1893,6 +1896,7 @@ function StepsSummary(props: { label: string; meta?: JSX.Element; onExpand: () =
   const [hover, setHover] = createSignal(false)
   return (
     <box
+      paddingLeft={3}
       marginTop={1}
       flexDirection="row"
       justifyContent="space-between"
@@ -1916,7 +1920,7 @@ function TextPart(props: { last: boolean; part: TextPart; message: AssistantMess
   const { theme, syntax } = useTheme()
   return (
     <Show when={props.part.text.trim()}>
-      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} marginTop={1} flexShrink={0}>
+      <box ref={(el: BoxRenderable) => alwaysSeparate.add(el)} paddingLeft={3} marginTop={1} flexShrink={0}>
         <markdown
           syntaxStyle={syntax()}
           streaming={true}
@@ -2030,7 +2034,7 @@ function GenericTool(props: ToolProps) {
   const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 3
-  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 2))
+  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
   const collapsed = createMemo(() => collapseToolOutput(output(), maxLines, maxChars()))
   const limited = createMemo(() => {
     if (expanded() || !collapsed().overflow) return output()
@@ -2179,6 +2183,7 @@ export function InlineToolRow(props: {
 }) {
   return (
     <box
+      paddingLeft={3}
       onMouseOver={props.onMouseOver}
       onMouseOut={props.onMouseOut}
       onMouseUp={props.onMouseUp}
@@ -2200,6 +2205,7 @@ export function InlineToolRow(props: {
           <Show
             fallback={
               <text
+                paddingLeft={3}
                 fg={props.color}
                 wrapMode="none"
                 truncate
@@ -2264,7 +2270,7 @@ function BlockTool(props: {
       marginTop={1}
       gap={1}
       backgroundColor={hover() ? theme.backgroundMenu : theme.backgroundPanel}
-      customBorderChars={AccentBorder.customBorderChars}
+      customBorderChars={SplitBorder.customBorderChars}
       borderColor={theme.background}
       onMouseOver={() => props.onClick && setHover(true)}
       onMouseOut={() => setHover(false)}
@@ -2304,7 +2310,7 @@ function Shell(props: ToolProps) {
   const [open, setOpen] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
   const maxLines = 10
-  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 2))
+  const maxChars = createMemo(() => maxLines * Math.max(20, ctx.width - 6))
   const collapsed = createMemo(() => collapseToolOutput(output(), maxLines, maxChars()))
   const limited = createMemo(() => {
     if (expanded() || !collapsed().overflow) return output()
@@ -2459,7 +2465,7 @@ function Read(props: ToolProps) {
       </InlineTool>
       <For each={loaded()}>
         {(filepath) => (
-          <box>
+          <box paddingLeft={3}>
             <text paddingLeft={3} fg={theme.textMuted}>
               ↳ Loaded {pathFormatter.format(filepath)}
             </text>
@@ -2636,7 +2642,7 @@ function Execute(props: ToolProps) {
   const calls = createMemo(() => executeCalls(props.metadata.toolCalls))
   const output = createMemo(() => stripAnsi(props.output?.trim() ?? ""))
   const hasRuntimeError = createMemo(() => props.metadata.error === true)
-  const outputPreview = createMemo(() => collapseToolOutput(output(), 4, 4 * Math.max(20, ctx.width - 2)).output)
+  const outputPreview = createMemo(() => collapseToolOutput(output(), 4, 4 * Math.max(20, ctx.width - 6)).output)
   const showOutput = createMemo(() => output() && hasRuntimeError())
   const content = createMemo(() => {
     const lines = ["execute"]
@@ -2660,7 +2666,7 @@ function Execute(props: ToolProps) {
         {content()}
       </InlineTool>
       <Show when={showOutput()}>
-        <box>
+        <box paddingLeft={3}>
           <For each={outputPreview().split("\n")}>
             {(line, index) => (
               <text paddingLeft={3} fg={theme.error}>

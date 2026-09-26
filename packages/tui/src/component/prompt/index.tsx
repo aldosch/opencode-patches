@@ -16,7 +16,7 @@ import { fileURLToPath } from "url"
 import { useLocal } from "../../context/local"
 import { Flag } from "@opencode-ai/core/flag/flag"
 import { tint, useTheme } from "../../context/theme"
-import { AccentBorder } from "../../ui/border"
+import { SplitBorder } from "../../ui/border"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
 import { useClipboard } from "../../context/clipboard"
 import { Spinner } from "../spinner"
@@ -1284,7 +1284,7 @@ export function Prompt(props: PromptProps) {
           border={["left"]}
           borderColor={borderHighlight()}
           customBorderChars={{
-            ...AccentBorder.customBorderChars,
+            ...SplitBorder.customBorderChars,
             bottomLeft: "╹",
           }}
         >

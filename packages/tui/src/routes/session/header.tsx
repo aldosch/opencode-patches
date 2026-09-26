@@ -59,7 +59,7 @@ export function Header() {
   })
 
   return (
-    <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
+    <box flexDirection="row" justifyContent="space-between" paddingTop={1} paddingLeft={1} flexShrink={0}>
       <box flexDirection="row" gap={1} flexShrink={0}>
         <text fg={theme.textMuted}>{directory()}</text>
         <Show when={title()}>
