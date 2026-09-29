@@ -6,7 +6,7 @@ import { createMemo, createResource, createSignal, onCleanup, onMount } from "so
 import path from "path"
 import { Locale } from "../util/locale"
 import { useProject } from "../context/project"
-import { useTheme } from "../context/theme"
+import { useTheme, selectedForeground } from "../context/theme"
 import { useSDK } from "../context/sdk"
 import { useLocal } from "../context/local"
 import { DialogSessionRename } from "./dialog-session-rename"
@@ -238,7 +238,7 @@ export function DialogSessionList() {
       const isWorking = status?.type === "busy" || status?.type === "retry"
       const slot = slotByID.get(x.id)
       const gutter = isWorking
-        ? () => <Spinner />
+        ? (active: boolean) => <Spinner color={active ? selectedForeground(theme) : undefined} />
         : slot !== undefined
           ? () => <text fg={theme.accent}>{slot}</text>
           : undefined
