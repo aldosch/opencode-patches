@@ -1600,6 +1600,17 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   const turnParts = createMemo(() =>
     (turnMembers() ?? []).flatMap((m) => (sync.data.part[m.id] ?? []).filter(isActivityPart)),
   )
+  // Todowrite parts superseded by a later one anywhere in the transcript:
+  // earlier ones render as collapsed one-line rows (click to expand).
+  const outdatedTodos = createMemo(() => {
+    const ids: string[] = []
+    for (const message of messages()) {
+      for (const part of sync.data.part[message.id] ?? []) {
+        if (part.type === "tool" && part.tool === "todowrite") ids.push(part.id)
+      }
+    }
+    return new Set(ids.slice(0, -1))
+  })
   const turnActive = createMemo(() => {
     const members = turnMembers()
     if (!members?.length) return false
@@ -1702,6 +1713,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
                   component={component()}
                   part={part as any}
                   message={props.message}
+                  outdated={outdatedTodos().has(part.id)}
                 />
               </Show>
             </Show>
@@ -1938,7 +1950,7 @@ function TextPart(props: { last: boolean; part: TextPart; message: AssistantMess
 
 // Pending messages moved to individual tool pending functions
 
-function ToolPart(props: { last: boolean; part: ToolPart; message: AssistantMessage }) {
+function ToolPart(props: { last: boolean; part: ToolPart; message: AssistantMessage; outdated?: boolean }) {
   const ctx = use()
   const display = createMemo(() => toolDisplay(props.part.tool))
 
@@ -1964,6 +1976,9 @@ function ToolPart(props: { last: boolean; part: ToolPart; message: AssistantMess
     },
     get part() {
       return props.part
+    },
+    get outdated() {
+      return props.outdated
     },
   }
 
@@ -2026,6 +2041,7 @@ type ToolProps = {
   tool: string
   output?: string
   part: ToolPart
+  outdated?: boolean
 }
 function GenericTool(props: ToolProps) {
   const { theme } = useTheme()
@@ -2847,10 +2863,24 @@ function ApplyPatch(props: ToolProps) {
 
 function TodoWrite(props: ToolProps) {
   const todos = createMemo(() => parseTodos(props.input.todos))
+  const [open, setOpen] = createSignal(false)
+  const outdated = createMemo(() => props.outdated && !open())
   return (
     <Switch>
+      <Match when={parseTodos(props.metadata.todos).length && outdated()}>
+        <InlineTool
+          icon="⚙"
+          pending="Updating todos…"
+          failure="Todo update failed"
+          complete={true}
+          part={props.part}
+          onClick={() => setOpen(true)}
+        >
+          Updated todos
+        </InlineTool>
+      </Match>
       <Match when={parseTodos(props.metadata.todos).length}>
-        <BlockTool title="# Todos" part={props.part}>
+        <BlockTool title="# Todos" part={props.part} onClick={props.outdated ? () => setOpen(false) : undefined}>
           <box>
             <For each={todos()}>{(todo) => <TodoItem status={todo.status} content={todo.content} />}</For>
           </box>
