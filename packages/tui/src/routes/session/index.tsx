@@ -1575,8 +1575,9 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
   // Steps mode: the turn's reasoning/tool parts collapse into one live line
   // owned by the turn's last assistant message, rendered after its text. It
   // swaps itself for the current step while streaming, then becomes a
-  // one-line summary of the whole run. Text parts always render; todo blocks
-  // are exempt.
+  // one-line summary of the whole run. Text parts always render; todo and
+  // question blocks are exempt, and text directly before a question stays
+  // visible as its context.
   //
   // A turn is one user prompt plus every assistant message it produces (each
   // model round-trip is its own message): the run of consecutive assistants
@@ -1636,6 +1637,19 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
     if (!compactSteps()) return undefined
     const all = (turnMembers() ?? []).flatMap((m) => sync.data.part[m.id] ?? [])
     return all.findLast((p) => p.type === "text")?.id
+  })
+  // The text a question hangs on stays visible in steps mode: it is the
+  // context the user answered in.
+  const questionPrefaceIDs = createMemo(() => {
+    if (!compactSteps()) return new Set<string>()
+    const all = (turnMembers() ?? []).flatMap((m) => sync.data.part[m.id] ?? [])
+    const ids = new Set<string>()
+    for (let i = 1; i < all.length; i++) {
+      const previous = all[i - 1]
+      const part = all[i]
+      if (previous.type === "text" && part.type === "tool" && part.tool === "question") ids.add(previous.id)
+    }
+    return ids
   })
   const currentStep = createMemo(() => {
     if (!compactOwner() || turnDone()) return undefined
@@ -1702,7 +1716,7 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
           const stepHidden = createMemo(() => {
             if (!compactSteps()) return false
             if (isActivityPart(part)) return true
-            if (part.type === "text") return part.id !== lastTextID()
+            if (part.type === "text") return part.id !== lastTextID() && !questionPrefaceIDs().has(part.id)
             return false
           })
           return (

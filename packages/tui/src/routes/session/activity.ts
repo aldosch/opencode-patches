@@ -6,9 +6,13 @@ export type ActivityDisplayMode = "steps" | "expanded"
 // In "steps" mode every reasoning and tool part collapses into a single live
 // line that swaps itself for the current step, then a one-line summary once
 // the message finishes. Todo blocks stay visible: they are standing state,
-// not steps.
+// not steps. Question blocks stay visible too: the agent's ask and the
+// user's answer are part of the transcript.
 export function isActivityPart(part: Part): boolean {
-  return part.type === "reasoning" || (part.type === "tool" && part.tool !== "todowrite")
+  return (
+    part.type === "reasoning" ||
+    (part.type === "tool" && part.tool !== "todowrite" && part.tool !== "question")
+  )
 }
 
 function partTime(part: Part): { start: number; end?: number } | undefined {
