@@ -4,6 +4,15 @@ export function titlecase(str: string) {
   return str.replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+const agentLabels: Record<string, string> = {
+  build: "✓",
+  plan: "✗",
+}
+
+export function agentLabel(name: string) {
+  return agentLabels[name] ?? titlecase(name)
+}
+
 export function time(input: number): string {
   const date = new Date(input)
   return date.toLocaleTimeString(undefined, { timeStyle: "short" })
