@@ -194,10 +194,11 @@ export function DialogSessionList() {
     return [...pinned.map((sessionID) => option(sessionMap.get(sessionID)!, "Pinned")), ...remaining]
   })
 
-  onMount(() => dialog.setSize("large"))
+  onMount(() => dialog.setSize("fullscreen"))
 
   return (
     <DialogSelect
+      fill={true}
       title="Sessions"
       titleView={
         <box flexDirection="row">

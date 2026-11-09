@@ -3,6 +3,7 @@ import { createMemo, Match, Show, Switch } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { usePlugin } from "../../plugin/context"
 import { Slot } from "../../plugin/render"
+import { useConfig } from "../../config"
 
 export function homeFooterVisibility(width: number) {
   return {
@@ -13,20 +14,18 @@ export function homeFooterVisibility(width: number) {
 }
 
 function Mcp(props: { context: Plugin.Context }) {
-  const dimensions = useTerminalDimensions()
-  const visibility = createMemo(() => homeFooterVisibility(dimensions().width))
   const list = createMemo(() => props.context.data.location.mcp.server.list(props.context.location) ?? [])
   const failed = createMemo(() => list().filter((item) => item.status.status === "failed").length)
   const count = createMemo(() => list().filter((item) => item.status.status === "connected").length)
 
   return (
     <Show when={list().length}>
-      <box gap={1} flexDirection="row" flexShrink={0} onMouseUp={() => props.context.keymap.dispatch("mcp.list")}>
-        <text fg={props.context.theme.text.base}>
+      <box flexShrink={0} onMouseUp={() => props.context.keymap.dispatch("mcp.list")}>
+        <text fg={props.context.theme.text.muted}>
+          {count()}
           <Switch>
             <Match when={failed()}>
-              <span style={{ fg: props.context.theme.text.feedback.error.base }}>⊙ </span>
-              {failed()} MCP failed
+              <span style={{ fg: props.context.theme.text.feedback.error.base }}> ⊙</span>
             </Match>
             <Match when={true}>
               <span
@@ -35,15 +34,12 @@ function Mcp(props: { context: Plugin.Context }) {
                     count() > 0 ? props.context.theme.text.feedback.success.base : props.context.theme.text.muted,
                 }}
               >
-                ⊙{" "}
+                {" "}
+                ⊙
               </span>
-              {count()} MCP
             </Match>
           </Switch>
         </text>
-        <Show when={visibility().mcpCommand}>
-          <text fg={props.context.theme.text.muted}>/mcps</text>
-        </Show>
       </box>
     </Show>
   )
@@ -77,6 +73,7 @@ function Plugins(props: { context: Plugin.Context }) {
 function View(props: { context: Plugin.Context }) {
   const dimensions = useTerminalDimensions()
   const visibility = createMemo(() => homeFooterVisibility(dimensions().width))
+  const chrome = useConfig().data.chrome
 
   return (
     <Show when={dimensions().height >= 14 && dimensions().width >= 44}>
@@ -94,7 +91,7 @@ function View(props: { context: Plugin.Context }) {
         <Plugins context={props.context} />
         <Slot path="home.footer.status" />
         <box flexGrow={1} />
-        <Show when={visibility().version}>
+        <Show when={visibility().version && chrome?.version !== false}>
           <box flexShrink={0}>
             <text fg={props.context.theme.text.muted}>{props.context.app.version}</text>
           </box>

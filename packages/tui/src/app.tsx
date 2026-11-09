@@ -762,7 +762,7 @@ function App() {
         category: "System",
         palette: undefined,
         run: () => {
-          dialog.replace(() => <CommandPaletteDialog />)
+          dialog.replace(() => <CommandPaletteDialog />, undefined, { size: "fullscreen" })
         },
       },
       {
@@ -925,7 +925,7 @@ function App() {
         category: "Agent",
         slash: { name: "models" },
         run: () => {
-          dialog.replace(() => <DialogModel />)
+          dialog.replace(() => <DialogModel />, undefined, { size: "fullscreen" })
         },
       },
       {
@@ -988,7 +988,7 @@ function App() {
         category: "Agent",
         slash: { name: "mcps" },
         run: () => {
-          dialog.replace(() => <DialogMcp />)
+          dialog.replace(() => <DialogMcp />, undefined, { size: "fullscreen" })
         },
       },
       {

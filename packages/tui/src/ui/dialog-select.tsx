@@ -36,6 +36,8 @@ export interface DialogSelectProps<T> {
   noMatchView?: JSX.Element
   options: DialogSelectOption<T>[]
   flat?: boolean
+  /** Fill the dialog height instead of clamping to the list height (full-screen dialogs). */
+  fill?: boolean
   filterThreshold?: number
   ref?: (ref: DialogSelectRef<T>) => void
   onMove?: (option: DialogSelectOption<T>) => void
@@ -774,7 +776,9 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
               r.content.on("resize", updateMoreBelow)
               r.viewport.on("resize", updateMoreBelow)
             }}
-            maxHeight={height()}
+            maxHeight={props.fill ? undefined : height()}
+            flexGrow={props.fill ? 1 : undefined}
+            flexShrink={props.fill ? 1 : undefined}
           >
             <For each={grouped()}>
               {([category, options], index) => (

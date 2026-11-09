@@ -31,7 +31,7 @@ export function DialogModel(props: { providerID?: string }) {
       return
     }
     if (list.length > 0) {
-      dialog.replace(() => <DialogVariant />)
+      dialog.replace(() => <DialogVariant />, undefined, { size: "fullscreen" })
       return
     }
     dialog.clear()
@@ -39,7 +39,7 @@ export function DialogModel(props: { providerID?: string }) {
 
   function connect() {
     dialog.replace(() => (
-      <DialogIntegration onConnected={(providerID) => dialog.replace(() => <DialogModel providerID={providerID} />)} />
+      <DialogIntegration onConnected={(providerID) => dialog.replace(() => <DialogModel providerID={providerID} />, undefined, { size: "fullscreen" })} />
     ))
   }
 
@@ -212,6 +212,7 @@ function DialogConnectedModels(props: {
 
   return (
     <DialogSelect<ReturnType<typeof options>[number]["value"]>
+      fill={true}
       searchInTitle
       titlePlaceholder="Search models"
       options={options()}

@@ -34,6 +34,7 @@ export function DialogVariant() {
   return (
     <DialogSelect<string>
       options={options()}
+      fill={true}
       title={"Select variant"}
       renderFilter={!newDesigns()}
       current={local.model.variant.current() ?? "default"}

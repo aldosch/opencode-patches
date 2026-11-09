@@ -105,7 +105,7 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
         <DialogIntegration
           integrationID={server.integrationID}
           autoConnect
-          onConnected={() => dialog.replace(() => <DialogMcp initialServer={server.name} />)}
+          onConnected={() => dialog.replace(() => <DialogMcp initialServer={server.name} />, undefined, { size: "fullscreen" })}
         />
       ))
       return
@@ -143,6 +143,7 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
         when={detail()}
         fallback={
           <DialogSelect
+            fill={true}
             title="MCP servers"
             searchInTitle
             titlePlaceholder="Search MCP servers"
@@ -174,7 +175,7 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
             }`}
             onBack={() => {
               setDetail(undefined)
-              dialog.setSize("medium")
+              dialog.setSize("fullscreen")
             }}
           />
         )}

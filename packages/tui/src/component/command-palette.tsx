@@ -68,6 +68,7 @@ export function CommandPaletteDialog() {
       titlePlaceholder="Search commands"
       options={list()}
       flat={true}
+      fill={true}
       filterThreshold={0.7}
     />
   )
