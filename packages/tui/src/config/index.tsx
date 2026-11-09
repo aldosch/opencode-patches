@@ -66,6 +66,24 @@ export const Cursor = Schema.Struct({
   }),
 }).annotate({ description: "Terminal cursor settings" })
 
+export const Chrome = Schema.Struct({
+  logo: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the ASCII logo on the home screen (default: true)",
+  }),
+  version: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the version in the home footer (default: true)",
+  }),
+  hints: Schema.optional(Schema.Boolean).annotate({
+    description: "Show home tips and prompt keybind hints (default: true)",
+  }),
+  tools_count: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the registered tool count next to the MCP indicator in the home footer (default: false)",
+  }),
+  placeholder: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the example placeholder text in the input (default: true)",
+  }),
+}).annotate({ description: "Cosmetic TUI chrome toggles" })
+
 export const Info = Schema.Struct({
   theme: Schema.optional(
     Schema.Struct({
@@ -256,6 +274,7 @@ export const Info = Schema.Struct({
   }),
   mouse: Schema.optional(Schema.Boolean).annotate({ description: "Enable terminal mouse capture" }),
   cursor: Schema.optional(Cursor),
+  chrome: Schema.optional(Chrome),
 })
 export type Info = Schema.Schema.Type<typeof Info>
 

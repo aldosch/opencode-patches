@@ -149,6 +149,8 @@ export const Definitions = {
   "session.quick_switch.7": keybind("<leader>7", "Switch to session in quick slot 7"),
   "session.quick_switch.8": keybind("<leader>8", "Switch to session in quick slot 8"),
   "session.quick_switch.9": keybind("<leader>9", "Switch to session in quick slot 9"),
+  "session.cycle.next": keybind("none", "Switch to next session in pinned quick-slot order"),
+  "session.cycle.previous": keybind("none", "Switch to previous session in pinned quick-slot order"),
   "session.tab.select.1": keybind("<leader>1,ctrl+1", "Switch to session tab 1"),
   "session.tab.select.2": keybind("<leader>2,ctrl+2", "Switch to session tab 2"),
   "session.tab.select.3": keybind("<leader>3,ctrl+3", "Switch to session tab 3"),

@@ -324,7 +324,7 @@ export interface Attention {
   notify(options: AttentionNotifyOptions): Promise<AttentionNotifyResult>
 }
 
-export type DialogSize = "medium" | "large" | "xlarge"
+export type DialogSize = "medium" | "large" | "xlarge" | "fullscreen"
 
 export interface DialogOptions {
   readonly size?: DialogSize

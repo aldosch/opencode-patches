@@ -13,7 +13,8 @@ import {
   type ParentProps,
 } from "solid-js"
 import { Keymap } from "../context/keymap"
-import { ThemeContextProvider, useTheme } from "../context/theme"
+import { ThemeContextProvider, useTheme, useThemes } from "../context/theme"
+import { backgroundSolid } from "../theme/color"
 import { InputRenderable, MouseButton, Renderable, RGBA, TextAttributes } from "@opentui/core"
 import { createStore } from "solid-js/store"
 import { useToast } from "./toast"
@@ -21,7 +22,7 @@ import { useClipboard } from "../context/clipboard"
 import { useConfig, useNewDesigns } from "../config"
 import { copy, copyOnSelectRelease } from "../util/selection"
 
-export type DialogSize = "medium" | "large" | "xlarge"
+export type DialogSize = "medium" | "large" | "xlarge" | "fullscreen"
 
 export const DIALOG_INSET = 3
 // List rows reserve a 1-cell gutter for the ▌ bar / ● marker.
@@ -42,49 +43,83 @@ export function Dialog(
 ) {
   const dimensions = useTerminalDimensions()
   const theme = useTheme().surface("dialog")
+  const themes = useThemes()
   const renderer = useRenderer()
 
   let dismiss = false
+  const onMouseDown = () => {
+    dismiss = !!renderer.getSelection()
+  }
+  const onMouseUp = () => {
+    if (dismiss) {
+      dismiss = false
+      return
+    }
+    props.onClose?.()
+  }
+  const contentMouseUp = (e: { stopPropagation(): void }) => {
+    // A selection release must bubble up to the copy-on-select handler in
+    // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
+    if (renderer.getSelection()?.getSelectedText()) return
+    dismiss = false
+    e.stopPropagation()
+  }
   return (
     <ThemeContextProvider context="dialog">
-      <box
-        onMouseDown={() => {
-          dismiss = !!renderer.getSelection()
-        }}
-        onMouseUp={() => {
-          if (dismiss) {
-            dismiss = false
-            return
-          }
-          props.onClose?.()
-        }}
-        width={dimensions().width}
-        height={dimensions().height}
-        alignItems="center"
-        justifyContent={props.centered ? "center" : undefined}
-        position="absolute"
-        zIndex={3000}
-        paddingTop={props.centered ? 0 : dimensions().height / 4}
-        left={0}
-        top={0}
-        backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
+      {/* Solid runs this component once, so the size switch must be reactive: a
+          plain early return would freeze whatever size was current at mount. */}
+      <Show
+        when={props.size === "fullscreen"}
+        fallback={
+          <box
+            onMouseDown={onMouseDown}
+            onMouseUp={onMouseUp}
+            width={dimensions().width}
+            height={dimensions().height}
+            alignItems="center"
+            justifyContent={props.centered ? "center" : undefined}
+            position="absolute"
+            zIndex={3000}
+            paddingTop={props.centered ? 0 : dimensions().height / 4}
+            left={0}
+            top={0}
+            backgroundColor={backgroundSolid(themes.mode())}
+          >
+            <box
+              onMouseUp={contentMouseUp}
+              width={dialogWidth(props.size ?? "medium")}
+              maxWidth={dimensions().width - 2}
+              backgroundColor={theme.background.base}
+              paddingTop={1}
+            >
+              {props.children}
+            </box>
+          </box>
+        }
       >
         <box
-          onMouseUp={(e: { stopPropagation(): void }) => {
-            // A selection release must bubble up to the copy-on-select handler in
-            // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
-            if (renderer.getSelection()?.getSelectedText()) return
-            dismiss = false
-            e.stopPropagation()
-          }}
-          width={dialogWidth(props.size ?? "medium")}
-          maxWidth={dimensions().width - 2}
-          backgroundColor={theme.background.base}
-          paddingTop={1}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
+          width={dimensions().width}
+          height={dimensions().height}
+          position="absolute"
+          zIndex={3000}
+          left={0}
+          top={0}
+          flexDirection="column"
         >
-          {props.children}
+          <box
+            flexGrow={1}
+            flexDirection="column"
+            paddingLeft={2}
+            paddingRight={2}
+            paddingTop={1}
+            onMouseUp={contentMouseUp}
+          >
+            {props.children}
+          </box>
         </box>
-      </box>
+      </Show>
     </ThemeContextProvider>
   )
 }
@@ -429,7 +464,7 @@ function init() {
     get key() {
       return store.stack.at(-1)?.key
     },
-    setSize(size: "medium" | "large" | "xlarge") {
+    setSize(size: DialogSize) {
       setStore("size", size)
     },
     setCentered(centered: boolean) {

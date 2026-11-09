@@ -46,3 +46,12 @@ export function tint(base: RGBA, overlay: RGBA, alpha: number): RGBA {
   const b = base.b + (overlay.b - base.b) * alpha
   return RGBA.fromInts(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255))
 }
+
+/**
+ * Solid reference background matching the custom theme's base color. The user
+ * theme uses a transparent terminal background; compositing faded colors
+ * against this solid keeps them readable where transparency would wash them out.
+ */
+export function backgroundSolid(mode: "dark" | "light"): RGBA {
+  return RGBA.fromHex(mode === "light" ? "#ffffff" : "#161616")
+}

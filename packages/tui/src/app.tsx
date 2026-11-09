@@ -145,6 +145,8 @@ const pinnedSessionBindingCommands = [
   "session.quick_switch.7",
   "session.quick_switch.8",
   "session.quick_switch.9",
+  "session.cycle.next",
+  "session.cycle.previous",
 ] as const
 
 const appBindingCommands = [
@@ -613,6 +615,9 @@ function App() {
   const tabsVertical = () =>
     config.data.tabs.layout === "vertical" && sessionTabsFitVertically(dimensions().width, tabsResize.size())
   const tabsAvailable = () => sessionTabs.enabled() && sessionTabs.tabs().length > 0 && route.data.type !== "plugin"
+  // Full-screen dialogs unmount the route behind them; the tabs row and vertical
+  // rail go with it so the dialog owns the whole screen on the transparent theme.
+  const fullscreenDialog = () => dialog.stack.length > 0 && dialog.size === "fullscreen"
   const fullscreenPanel = () =>
     route.data.type === "session" &&
     panels.current()?.sessionID === route.data.sessionID &&
@@ -845,6 +850,20 @@ function App() {
         enabled: () => !sessionTabs.enabled(),
         run: () => local.session.quickSwitch(i + 1),
       })),
+      {
+        name: "session.cycle.next",
+        title: "Next session",
+        category: "Session",
+        palette: undefined,
+        run: () => local.session.cycle(1),
+      },
+      {
+        name: "session.cycle.previous",
+        title: "Previous session",
+        category: "Session",
+        palette: undefined,
+        run: () => local.session.cycle(-1),
+      },
       {
         name: "session.tab.next",
         title: "Next tab",
@@ -1430,15 +1449,16 @@ function App() {
         onMouseDragEnd={tabsResize.onMouseDragEnd}
         onMouseUp={tabsResize.onMouseUp}
       >
-        <Show when={verticalTabsVisible()}>
+        <Show when={verticalTabsVisible() && !fullscreenDialog()}>
           <SessionTabs orientation="vertical" width={tabsResize.size()} />
         </Show>
         <box flexGrow={1} minWidth={0} flexDirection="column">
           <Show when={plugins.ready()}>
             <box flexGrow={1} minHeight={0} flexDirection="column">
-              <Show when={tabsVisible() && !tabsVertical()}>
+              <Show when={tabsVisible() && !tabsVertical() && !fullscreenDialog()}>
                 <SessionTabs />
               </Show>
+              <Show when={!fullscreenDialog()}>
               <Switch>
                 <Match when={route.data.type === "home"}>
                   <Home />
@@ -1461,11 +1481,12 @@ function App() {
                   />
                 </Match>
               </Switch>
+              </Show>
             </box>
             <Slot path="app" />
           </Show>
         </box>
-        <Show when={verticalTabsVisible()}>
+        <Show when={verticalTabsVisible() && !fullscreenDialog()}>
           <PaneResizeHandle resize={tabsResize} left={tabsResize.size() - 1} />
         </Show>
       </box>
