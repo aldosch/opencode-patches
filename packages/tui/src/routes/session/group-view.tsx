@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
-import { RGBA, type Renderable } from "@opentui/core"
+import { MouseButton, RGBA, type MouseEvent } from "@opentui/core"
 import { useRenderer, type JSX } from "@opentui/solid"
 import type { SessionMessageAssistantTool, SessionMessageInfo } from "@opencode/client"
 import { createSyntaxStyleMemo, useTheme, useThemes } from "../../context/theme"
@@ -126,9 +126,7 @@ function GroupContent(props: GroupProps) {
     )
     return `${completed() ? "Explored" : "Exploring"}: ${names.join(", ")}`
   })
-  const toggle = () => disclosure.toggle()
-  const children = (mode: "normal" | "thought" | "tool") => (
-    <Children {...props} nodes={props.node.children} mode={mode} />
+  const children = (mode: "normal" | "thought" | "tool") => (    <Children {...props} nodes={props.node.children} mode={mode} />
   )
 
   return (
@@ -149,7 +147,7 @@ function GroupContent(props: GroupProps) {
                 spinner={!completed()}
                 onMouseOver={() => setHover(true)}
                 onMouseOut={() => setHover(false)}
-                onMouseUp={toggle}
+                onMouseUp={(event) => disclosure.mouseUp(event)}
               >
                 {label()}
               </InlineToolRow>
@@ -180,7 +178,7 @@ function GroupContent(props: GroupProps) {
               spinner={!props.completed}
               onMouseOver={() => setHover(true)}
               onMouseOut={() => setHover(false)}
-              onMouseUp={toggle}
+              onMouseUp={(event) => disclosure.mouseUp(event)}
             >
               {props.completed ? "Thought" : latest() ? `Thinking: ${latest()}` : "Thinking"}
               <Show when={props.completed && !expanded() && latest()}>: {latest()}</Show>
@@ -216,7 +214,7 @@ function ActivityGroup(props: GroupProps) {
           spinner={!disclosure.expanded() && summary().active}
           onMouseOver={() => setHover(true)}
           onMouseOut={() => setHover(false)}
-          onMouseUp={(event) => disclosure.toggle(event.currentTarget)}
+          onMouseUp={(event) => disclosure.mouseUp(event)}
         >
           {summary().label}
         </InlineToolRow>
@@ -253,7 +251,7 @@ function InstructionsGroup(props: GroupProps) {
         pending=""
         onMouseOver={() => setHover(true)}
         onMouseOut={() => setHover(false)}
-        onMouseUp={() => disclosure.toggle()}
+        onMouseUp={(event) => disclosure.mouseUp(event)}
       >
         Instructions: {files()} {files() === 1 ? "file" : "files"}
       </InlineToolRow>
@@ -275,10 +273,17 @@ function useDisclosure(props: GroupProps) {
   return {
     id,
     expanded,
-    toggle(anchor?: Renderable | null) {
+    // Patch: right-click collapses, left-click expands (never collapses). Restores the 1.x behavior.
+    mouseUp(event: MouseEvent) {
       if (renderer.getSelection()?.getSelectedText()) return
       const key = id()
-      if (key) ctx.setGroupExpanded(key, !expanded(), anchor)
+      if (!key) return
+      const anchor = event.currentTarget
+      if (event.button === MouseButton.RIGHT) {
+        if (expanded()) ctx.setGroupExpanded(key, false, anchor)
+        return
+      }
+      if (!expanded()) ctx.setGroupExpanded(key, true, anchor)
     },
   }
 }

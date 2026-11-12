@@ -1807,7 +1807,7 @@ export function Prompt(props: PromptProps) {
                     </box>
                   </Match>
                   <Match when={true}>
-                    <Show when={locationLabelDisplay()} fallback={<text />}>
+                    <Show when={config.chrome?.location !== false && locationLabelDisplay()} fallback={<text />}>
                       {(location) => (
                         <text
                           id="prompt.footer.location"

@@ -614,7 +614,8 @@ function App() {
   const pasteSummaryEnabled = () => config.data.prompt?.paste !== "full"
   const tabsVertical = () =>
     config.data.tabs.layout === "vertical" && sessionTabsFitVertically(dimensions().width, tabsResize.size())
-  const tabsAvailable = () => sessionTabs.enabled() && sessionTabs.tabs().length > 0 && route.data.type !== "plugin"
+  const tabsAvailable = () =>
+    config.data.chrome?.tabs !== false && sessionTabs.enabled() && sessionTabs.tabs().length > 0 && route.data.type !== "plugin"
   // Full-screen dialogs unmount the route behind them; the tabs row and vertical
   // rail go with it so the dialog owns the whole screen on the transparent theme.
   const fullscreenDialog = () => dialog.stack.length > 0 && dialog.size === "fullscreen"

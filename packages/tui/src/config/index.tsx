@@ -82,6 +82,12 @@ export const Chrome = Schema.Struct({
   placeholder: Schema.optional(Schema.Boolean).annotate({
     description: "Show the example placeholder text in the input (default: true)",
   }),
+  tabs: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the session tabs bar (default: true). Tab state and session cycling keep working when hidden",
+  }),
+  location: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the working directory in the prompt footer (default: true)",
+  }),
 }).annotate({ description: "Cosmetic TUI chrome toggles" })
 
 export const Info = Schema.Struct({
