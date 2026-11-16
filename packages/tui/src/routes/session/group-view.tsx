@@ -28,9 +28,11 @@ type GroupProps = Renderers & {
   pending: readonly PartRef[]
   pendingOutside?: boolean
   imagesOutside?: boolean
+  /** Render the group's content without its summary header (response summary expanded). */
+  bare?: boolean
 }
 
-export function SessionGroupView(props: Renderers & { row: SessionGroup }) {
+export function SessionGroupView(props: Renderers & { row: SessionGroup; bare?: boolean }) {
   return (
     <Group
       {...props}
@@ -107,7 +109,9 @@ function GroupContent(props: GroupProps) {
       return total + (start === undefined || end === undefined ? 0 : Math.max(0, end - start))
     }, 0),
   )
-  const grouped = () => (props.node.kind === "reasoning" ? ctx.thinkingMode() === "hide" : ctx.groupExploration())
+  const grouped = () =>
+    !props.bare &&
+    (props.node.kind === "reasoning" ? ctx.thinkingMode() === "hide" : ctx.groupExploration())
   const completed = () =>
     props.node.kind === "reasoning"
       ? props.completed
@@ -205,23 +209,28 @@ function ActivityGroup(props: GroupProps) {
   const summary = createMemo(() => summarizeActivity(props.node, props.message, props.pending, props.completed))
   return (
     <GroupAnchor groupID={disclosure.id()} active={summary().label !== ""}>
-      <Show when={summary().label}>
-        <InlineToolRow
-          icon={disclosure.expanded() ? "−" : "+"}
-          color={hover() ? theme.text.base : theme.text.muted}
-          complete={true}
-          pending={summary().label}
-          spinner={!disclosure.expanded() && summary().active}
-          onMouseOver={() => setHover(true)}
-          onMouseOut={() => setHover(false)}
-          onMouseUp={(event) => disclosure.mouseUp(event)}
-        >
-          {summary().label}
-        </InlineToolRow>
-        <Show when={disclosure.expanded()}>
-          <box flexDirection="column" gap={1} marginTop={1}>
-            <Children {...props} nodes={props.node.children} mode="normal" />
-          </box>
+      <Show
+        when={!props.bare}
+        fallback={<Children {...props} nodes={props.node.children} mode="normal" />}
+      >
+        <Show when={summary().label}>
+          <InlineToolRow
+            icon={disclosure.expanded() ? "−" : "+"}
+            color={hover() ? theme.text.base : theme.text.muted}
+            complete={true}
+            pending={summary().label}
+            spinner={!disclosure.expanded() && summary().active}
+            onMouseOver={() => setHover(true)}
+            onMouseOut={() => setHover(false)}
+            onMouseUp={(event) => disclosure.mouseUp(event)}
+          >
+            {summary().label}
+          </InlineToolRow>
+          <Show when={disclosure.expanded()}>
+            <box flexDirection="column" gap={1} marginTop={1}>
+              <Children {...props} nodes={props.node.children} mode="normal" />
+            </box>
+          </Show>
         </Show>
       </Show>
       <PendingEntries {...props} entries={entries()} />
@@ -244,19 +253,24 @@ function InstructionsGroup(props: GroupProps) {
   )
   return (
     <GroupAnchor groupID={disclosure.id()} active={files() > 0}>
-      <InlineToolRow
-        icon="◈"
-        color={hover() ? theme.text.base : theme.text.muted}
-        complete={true}
-        pending=""
-        onMouseOver={() => setHover(true)}
-        onMouseOut={() => setHover(false)}
-        onMouseUp={(event) => disclosure.mouseUp(event)}
+      <Show
+        when={!props.bare}
+        fallback={<Children {...props} nodes={props.node.children} mode="normal" />}
       >
-        Instructions: {files()} {files() === 1 ? "file" : "files"}
-      </InlineToolRow>
-      <Show when={disclosure.expanded()}>
-        <Children {...props} nodes={props.node.children} mode="normal" />
+        <InlineToolRow
+          icon="◈"
+          color={hover() ? theme.text.base : theme.text.muted}
+          complete={true}
+          pending=""
+          onMouseOver={() => setHover(true)}
+          onMouseOut={() => setHover(false)}
+          onMouseUp={(event) => disclosure.mouseUp(event)}
+        >
+          Instructions: {files()} {files() === 1 ? "file" : "files"}
+        </InlineToolRow>
+        <Show when={disclosure.expanded()}>
+          <Children {...props} nodes={props.node.children} mode="normal" />
+        </Show>
       </Show>
     </GroupAnchor>
   )

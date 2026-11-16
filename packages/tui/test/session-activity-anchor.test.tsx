@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { createTestRenderer, TestRecorder } from "@opentui/core/testing"
+import { MouseButton } from "@opentui/core"
+import { createTestRenderer } from "@opentui/core/testing"
 import { Effect, FileSystem } from "effect"
 import { Global } from "@opencode/util/global"
 import type { SessionMessageInfo } from "@opencode/client"
@@ -71,7 +72,7 @@ const running: SessionMessageInfo[] = [
   },
 ]
 
-async function withSession(run: (setup: Setup) => Promise<void>, history = messages) {
+async function withSession(run: (setup: Setup) => Promise<void>, history = messages, wait?: string) {
   await using state = await tmpdir()
   const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true })
   await setup.renderer.setupTerminal()
@@ -100,7 +101,7 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
-    await setup.waitForFrame((frame) => frame.includes(history === messages ? "Turn 5 answer" : "1 command"))
+    await setup.waitForFrame((frame) => frame.includes(wait ?? (history === messages ? "Turn 5 answer" : "1 command")))
     await setup.waitForVisualIdle({ quietFrames: 3 })
     await run(setup)
   } finally {
@@ -113,67 +114,61 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
 const lines = (frame: string) => frame.split("\n")
 const rowOf = (frame: string, label: string) => lines(frame).findIndex((line) => line.includes(label))
 
-/** Clicks the summary and returns its row in every frame rendered afterwards. */
-async function toggle(setup: Setup, label: string) {
-  const row = rowOf(setup.captureCharFrame(), label)
-  expect(row).toBeGreaterThan(0)
-  // Stay outside OpenTUI's 500ms multi-click window so a second toggle is not a word selection.
-  await Bun.sleep(550)
-  const recorder = new TestRecorder(setup.renderer)
-  recorder.rec()
-  await setup.mockMouse.click(8, row)
-  await setup.waitForVisualIdle({ quietFrames: 3 })
-  recorder.stop()
-  expect(recorder.recordedFrames.length).toBeGreaterThan(0)
-  return { row, frames: [...new Set(recorder.recordedFrames.map((frame) => rowOf(frame.frame, label)))] }
-}
+test("a completed response collapses to its answer and one count summary", async () => {
+  await withSession(async (setup) => {
+    const frame = setup.captureCharFrame()
+    // The visible responses keep their answer and one aggregate summary each…
+    expect(frame).toContain("Turn 5 answer")
+    expect(frame).toContain("+ 7 commands")
+    // …with no step detail visible.
+    expect(frame).not.toContain("echo turn 5 step")
+  })
+}, 20000)
 
-test.each([0, 1, 3])(
-  "low activity details open below a summary that keeps its row, %i wheel steps from the bottom",
-  async (steps) => {
-    await withSession(async (setup) => {
-      await Array.from({ length: steps }).reduce<Promise<void>>(
-        (previous) => previous.then(() => setup.mockMouse.scroll(30, 10, "up")),
-        Promise.resolve(),
-      )
-      await setup.waitForVisualIdle({ quietFrames: 3 })
-      const commands = [7, 6, 5, 4].find((count) => {
-        const row = rowOf(setup.captureCharFrame(), `${count} commands`)
-        return row > 4 && row < 18
-      })
-      expect(commands).toBeDefined()
-      const label = `${commands} commands`
-      const turn = commands! - 2
-
-      const expand = await toggle(setup, label)
-      expect(expand.frames).toEqual([expand.row])
-      const expanded = lines(setup.captureCharFrame())
-      expect(expanded[expand.row]).toContain(`− ${label}`)
-      expect(expanded.slice(expand.row + 1).join("\n")).toContain(`echo turn ${turn} step 0`)
-      expect(expanded.slice(0, expand.row).join("\n")).not.toContain(`echo turn ${turn} step`)
-
-      const collapse = await toggle(setup, label)
-      expect(collapse.frames).toEqual([expand.row])
-      expect(lines(setup.captureCharFrame())[expand.row]).toContain(`+ ${label}`)
-    })
-  },
-  20000,
-)
-
-test("a low activity summary that ends the transcript opens like v2 at the bottom", async () => {
+test("clicking a response summary reveals its steps, right-click hides them again", async () => {
+  // Two short responses fit the viewport, so no scrolling shifts rows under the clicks.
   await withSession(
     async (setup) => {
-      const label = "1 command"
-      const expand = await toggle(setup, label)
-      const expanded = lines(setup.captureCharFrame())
-      const row = expanded.findIndex((line) => line.includes(`− ${label}`))
-      expect(row).toBeLessThan(expand.row)
-      expect(expanded.slice(row + 1).join("\n")).toContain("running step 0 output")
-      expect(expanded.join("\n")).not.toContain("Jump to latest")
+      const row = rowOf(setup.captureCharFrame(), "3 commands")
+      expect(row).toBeGreaterThan(0)
+      // Stay outside OpenTUI's 500ms multi-click window so a click is not a word selection.
+      await Bun.sleep(550)
+      await setup.mockMouse.click(8, row)
+      await setup.waitForVisualIdle({ quietFrames: 3 })
+      const expanded = setup.captureCharFrame()
+      expect(expanded).toContain("− 3 commands")
+      expect(expanded).toContain("echo turn 1 step 0")
 
-      const collapse = await toggle(setup, label)
-      expect(collapse.frames.at(-1)).toBe(expand.row)
-      expect(lines(setup.captureCharFrame())[expand.row]).toContain(`+ ${label}`)
+      await Bun.sleep(550)
+      // The expansion scrolls; find the summary's current row before collapsing.
+      await setup.mockMouse.click(8, rowOf(expanded, "3 commands"), MouseButton.RIGHT)
+      await setup.waitForVisualIdle({ quietFrames: 3 })
+      const collapsed = setup.captureCharFrame()
+      expect(collapsed).toContain("+ 3 commands")
+      expect(collapsed).not.toContain("echo turn 1 step 0")
+    },
+    messages.slice(0, 4),
+    "Turn 1 answer",
+  )
+}, 20000)
+
+test("the running response keeps its current step and opens it in place", async () => {
+  await withSession(
+    async (setup) => {
+      const row = rowOf(setup.captureCharFrame(), "1 command")
+      expect(row).toBeGreaterThan(0)
+      await Bun.sleep(550)
+      await setup.mockMouse.click(8, row)
+      await setup.waitForVisualIdle({ quietFrames: 3 })
+      const expanded = setup.captureCharFrame()
+      expect(expanded).toContain("running step 0 output")
+
+      await Bun.sleep(550)
+      await setup.mockMouse.click(8, rowOf(expanded, "1 command"), MouseButton.RIGHT)
+      await setup.waitForVisualIdle({ quietFrames: 3 })
+      const collapsed = setup.captureCharFrame()
+      expect(collapsed).toContain("+ 1 command")
+      expect(collapsed).not.toContain("running step 0 output")
     },
     [...messages, ...running],
   )

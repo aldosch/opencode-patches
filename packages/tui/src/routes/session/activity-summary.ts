@@ -10,7 +10,7 @@ import { instructionPaths, type PartRef, type SessionEntry, type SessionNode } f
 import { reasoningContent } from "./message-parts"
 import { resolvePart } from "./rows"
 
-type Item = {
+export type Item = {
   message: SessionMessageAssistant
   part: SessionMessageAssistantReasoning | SessionMessageAssistantTool
 }

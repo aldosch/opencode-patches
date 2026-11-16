@@ -30,6 +30,7 @@ import {
   addDefaultParsers,
   TextAttributes,
   RGBA,
+  MouseButton,
   MouseEvent,
 } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
@@ -131,6 +132,7 @@ import { context, use, type PendingAction } from "./render-context"
 import { INLINE_TOOL_ICON_WIDTH, InlineToolRow, ReasoningPart, TextPart, toolDisplay } from "./message-parts"
 import { defaultVerbosity, type GroupKind, type SessionEntry } from "./grouping/session"
 import { SessionGroupView } from "./group-view"
+import { planStepCollapse, type StepSummaryInfo } from "./steps"
 import { useEntryAnchor } from "./anchor-view"
 import { containsAnchor, createTimelineAnchors, groupID } from "./anchors"
 import { rowsAfter, rowsBefore, rowWeight } from "./mount-budget"
@@ -296,6 +298,25 @@ export function Session(props: {
     () => pinAbove(),
   )
   const boundaries = createMemo(() => messageBoundaryIDs(rows, messages()))
+  // Low verbosity collapses each response to its final answer plus one count
+  // summary; the hidden step rows come back while the summary is expanded.
+  const [expandedSteps, setExpandedSteps] = createSignal<Set<string>>(new Set())
+  const toggleSteps = (key: string, expand: boolean) =>
+    setExpandedSteps((previous) => {
+      const next = new Set(previous)
+      if (expand) next.add(key)
+      else next.delete(key)
+      return next
+    })
+  const steps = createMemo(() =>
+    (config.session?.verbosity ?? defaultVerbosity) === "low"
+      ? planStepCollapse(
+          rows,
+          (id) => data.session.message.get(route.sessionID, id),
+          (key) => expandedSteps().has(key),
+        )
+      : undefined,
+  )
   const anchors = createTimelineAnchors()
   const [navigationMessage, setNavigationMessage] = createSignal<string>()
   const [navigationSlack, setNavigationSlack] = createSignal(0)
@@ -1554,13 +1575,20 @@ export function Session(props: {
                 }}
               >
                 <For each={visibleRows()}>
-                  {(row, index) => (
-                    <SessionRowView
-                      row={row}
-                      message={(messageID) => data.session.message.get(route.sessionID, messageID)}
-                      boundaryID={boundaries()[index() + hidden()]}
-                    />
-                  )}
+                  {(row, index) => {
+                    const absolute = () => index() + hidden()
+                    return (
+                      <SessionRowView
+                        row={row}
+                        message={(messageID) => data.session.message.get(route.sessionID, messageID)}
+                        boundaryID={boundaries()[absolute()]}
+                        suppressed={steps()?.hidden.has(absolute()) ?? false}
+                        bare={steps()?.bare.has(absolute()) ?? false}
+                        summary={steps()?.summary.get(absolute())}
+                        onSummaryToggle={toggleSteps}
+                      />
+                    )
+                  }}
                 </For>
                 <BackgroundToolHint messages={messages()} />
                 <Show when={session()?.revert?.messageID}>
@@ -1675,6 +1703,10 @@ type SessionRowViewProps = {
   row: SessionRow
   message: (messageID: string) => SessionMessageInfo | undefined
   boundaryID?: string
+  suppressed?: boolean
+  bare?: boolean
+  summary?: StepSummaryInfo
+  onSummaryToggle?: (key: string, expand: boolean) => void
 }
 
 function SessionRowView(props: SessionRowViewProps) {
@@ -1683,24 +1715,61 @@ function SessionRowView(props: SessionRowViewProps) {
     entry: () => (props.row.type === "group" ? undefined : props.row),
     node: target,
   })
+  // The summary row hosts the collapsed response: its own content stays hidden
+  // until the summary is expanded.
+  const collapsed = () => props.suppressed || (props.summary !== undefined && !props.summary.expanded)
   return (
-    <box ref={setTarget} id={sessionRowID(props.row, props.boundaryID)} marginTop={1} flexShrink={0}>
-      <Switch>
-        <Match when={props.row.type === "group" ? props.row : undefined}>
-          {(row) => (
-            <SessionGroupView
-              row={row()}
-              message={props.message}
-              entry={(entry, images) => <SessionEntryView row={entry} message={props.message} images={images} />}
-              images={(parts) => <ToolImages parts={parts} />}
-            />
-          )}
-        </Match>
-        <Match when={props.row.type !== "group" ? props.row : undefined}>
-          {(row) => <SessionEntryView row={row()} message={props.message} />}
-        </Match>
-      </Switch>
+    <box
+      ref={setTarget}
+      id={sessionRowID(props.row, props.boundaryID)}
+      marginTop={props.suppressed && !props.summary ? 0 : 1}
+      flexShrink={0}
+    >
+      <Show when={props.summary}>
+        {(item) => <StepSummaryRow item={item()} onToggle={props.onSummaryToggle} />}
+      </Show>
+      <Show when={!collapsed()}>
+        <Switch>
+          <Match when={props.row.type === "group" ? props.row : undefined}>
+            {(row) => (
+              <SessionGroupView
+                row={row()}
+                bare={props.bare}
+                message={props.message}
+                entry={(entry, images) => <SessionEntryView row={entry} message={props.message} images={images} />}
+                images={(parts) => <ToolImages parts={parts} />}
+              />
+            )}
+          </Match>
+          <Match when={props.row.type !== "group" ? props.row : undefined}>
+            {(row) => <SessionEntryView row={row()} message={props.message} />}
+          </Match>
+        </Switch>
+      </Show>
     </box>
+  )
+}
+
+/** The collapsed count summary for an answered response; left-click expands its steps, right-click collapses. */
+function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string, expand: boolean) => void }) {
+  const theme = useTheme()
+  const renderer = useRenderer()
+  const [hover, setHover] = createSignal(false)
+  return (
+    <InlineToolRow
+      icon={props.item.expanded ? "−" : "+"}
+      color={hover() ? theme.text.base : theme.text.muted}
+      complete={true}
+      pending=""
+      onMouseOver={() => setHover(true)}
+      onMouseOut={() => setHover(false)}
+      onMouseUp={(event) => {
+        if (renderer.getSelection()?.getSelectedText()) return
+        props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT)
+      }}
+    >
+      {props.item.label}
+    </InlineToolRow>
   )
 }
 
