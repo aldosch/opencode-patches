@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin/tui"
-import { createMemo, Match, Show, Switch } from "solid-js"
+import { createMemo, Show } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { usePlugin } from "../../plugin/context"
 import { Slot } from "../../plugin/render"
@@ -7,42 +7,9 @@ import { useConfig } from "../../config"
 
 export function homeFooterVisibility(width: number) {
   return {
-    mcpCommand: width >= 64,
     pluginCommand: width >= 80,
     version: width >= 64,
   }
-}
-
-function Mcp(props: { context: Plugin.Context }) {
-  const list = createMemo(() => props.context.data.location.mcp.server.list(props.context.location) ?? [])
-  const failed = createMemo(() => list().filter((item) => item.status.status === "failed").length)
-  const count = createMemo(() => list().filter((item) => item.status.status === "connected").length)
-
-  return (
-    <Show when={list().length}>
-      <box flexShrink={0} onMouseUp={() => props.context.keymap.dispatch("mcp.list")}>
-        <text fg={props.context.theme.text.muted}>
-          {count()}
-          <Switch>
-            <Match when={failed()}>
-              <span style={{ fg: props.context.theme.text.feedback.error.base }}> ⊙</span>
-            </Match>
-            <Match when={true}>
-              <span
-                style={{
-                  fg:
-                    count() > 0 ? props.context.theme.text.feedback.success.base : props.context.theme.text.muted,
-                }}
-              >
-                {" "}
-                ⊙
-              </span>
-            </Match>
-          </Switch>
-        </text>
-      </box>
-    </Show>
-  )
 }
 
 function Plugins(props: { context: Plugin.Context }) {
@@ -87,7 +54,6 @@ function View(props: { context: Plugin.Context }) {
         flexShrink={0}
         gap={2}
       >
-        <Mcp context={props.context} />
         <Plugins context={props.context} />
         <Slot path="home.footer.status" />
         <box flexGrow={1} />
