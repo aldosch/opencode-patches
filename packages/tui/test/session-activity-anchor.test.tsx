@@ -71,6 +71,40 @@ const running: SessionMessageInfo[] = [
     })),
   },
 ]
+// A streaming turn with two step groups separated by narration: the row must
+// accumulate both into one line instead of rendering a row per step.
+const streaming: SessionMessageInfo[] = [
+  { type: "user", id: "user-streaming", text: "Streaming prompt", time: { created: 200 } },
+  {
+    type: "assistant",
+    id: "assistant-streaming",
+    agent: "build",
+    model,
+    time: { created: 201 },
+    content: [
+      {
+        type: "reasoning" as const,
+        text: "Checking the source data first",
+        time: { created: 201, completed: 202 },
+      },
+      { type: "text" as const, text: "Streaming narration that should stay hidden" },
+      ...Array.from({ length: 2 }, (_, index) => ({
+        type: "tool" as const,
+        id: `shell-streaming-${index}`,
+        name: "shell",
+        time: { created: 203 + index, completed: 204 + index },
+        state: {
+          status: "completed" as const,
+          input: { command: `echo streaming step ${index}` },
+          content: [{ type: "text" as const, text: `streaming step ${index} output` }] as [
+            { type: "text"; text: string },
+          ],
+          metadata: {},
+        },
+      })),
+    ],
+  },
+]
 
 async function withSession(run: (setup: Setup) => Promise<void>, history = messages, wait?: string) {
   await using state = await tmpdir()
@@ -149,6 +183,22 @@ test("clicking a response summary reveals its steps, right-click hides them agai
     },
     messages.slice(0, 4),
     "Turn 1 answer",
+  )
+}, 20000)
+
+test("a streaming response accumulates its steps into one row", async () => {
+  await withSession(
+    async (setup) => {
+      const frame = setup.captureCharFrame()
+      // One row carries both steps; the narration between them stays hidden.
+      const row = lines(frame).find((line) => line.includes("2 commands"))
+      expect(row).toBeDefined()
+      expect(row).toContain("1 thought")
+      expect(frame).not.toContain("Streaming narration")
+      expect(frame).not.toContain("echo streaming step 0")
+    },
+    [...messages, ...streaming],
+    "2 commands",
   )
 }, 20000)
 
