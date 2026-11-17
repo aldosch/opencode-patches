@@ -1761,6 +1761,7 @@ function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string,
       color={hover() ? theme.text.base : theme.text.muted}
       complete={true}
       pending=""
+      spinner={!props.item.expanded && props.item.active}
       onMouseOver={() => setHover(true)}
       onMouseOut={() => setHover(false)}
       onMouseUp={(event) => {
