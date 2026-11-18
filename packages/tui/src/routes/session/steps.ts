@@ -68,7 +68,13 @@ export function planStepCollapse(
     summary.set(anchor, { key, label: count.label, expanded: open, active: count.active })
   }
   rows.forEach((row, index) => {
-    if (row.type === "message") flush(index)
+    if (row.type !== "message") return
+    // Mid-response notices (instructions updates, subagent completions, errors)
+    // belong to the running response; only a user prompt starts a new one. An
+    // unresolved row keeps the old split-everything behavior while history loads.
+    const item = message(row.messageID)
+    if (item !== undefined && item.type !== "user") return
+    flush(index)
   })
   flush(rows.length)
   return { hidden, bare, summary }

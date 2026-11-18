@@ -186,6 +186,73 @@ test("clicking a response summary reveals its steps, right-click hides them agai
   )
 }, 20000)
 
+// A system notice (instructions reload) lands mid-response; the response must
+// still get one summary row covering the steps on both sides of it.
+const notices: SessionMessageInfo[] = [
+  { type: "user", id: "user-notice", text: "Notice prompt", time: { created: 300 } },
+  {
+    type: "assistant",
+    id: "assistant-notice-a",
+    agent: "build",
+    model,
+    time: { created: 301 },
+    content: [
+      {
+        type: "reasoning" as const,
+        text: "Thinking before the reload",
+        time: { created: 301, completed: 302 },
+      },
+      {
+        type: "tool" as const,
+        id: "shell-notice-a",
+        name: "shell",
+        time: { created: 302, completed: 303 },
+        state: {
+          status: "completed" as const,
+          input: { command: "echo notice step a" },
+          content: [{ type: "text" as const, text: "notice step a output" }] as [{ type: "text"; text: string }],
+          metadata: {},
+        },
+      },
+    ],
+  },
+  {
+    type: "system" as const,
+    id: "system-notice",
+    text: "",
+    description: "Instructions updated: core/codemode",
+    time: { created: 304 },
+  },
+  {
+    type: "assistant",
+    id: "assistant-notice-b",
+    agent: "build",
+    model,
+    finish: "stop" as const,
+    time: { created: 305, completed: 308 },
+    content: [
+      {
+        type: "reasoning" as const,
+        text: "Thinking after the reload",
+        time: { created: 305, completed: 306 },
+      },
+      {
+        type: "tool" as const,
+        id: "shell-notice-b",
+        name: "shell",
+        time: { created: 306, completed: 307 },
+        state: {
+          status: "completed" as const,
+          input: { command: "echo notice step b" },
+          content: [{ type: "text" as const, text: "notice step b output" }] as [{ type: "text"; text: string }],
+          metadata: {},
+        },
+      },
+      { type: "text" as const, text: "Notice answer" },
+    ],
+  },
+]
+
 test("a streaming response accumulates its steps into one row", async () => {
   await withSession(
     async (setup) => {
@@ -199,6 +266,22 @@ test("a streaming response accumulates its steps into one row", async () => {
     },
     [...messages, ...streaming],
     "2 commands",
+  )
+}, 20000)
+
+test("a mid-response notice does not split the summary row", async () => {
+  await withSession(
+    async (setup) => {
+      const frame = setup.captureCharFrame()
+      // The steps on both sides of the notice share one summary row…
+      expect(frame.split("2 commands, 2 thoughts").length - 1).toBe(1)
+      expect(frame).not.toContain("1 command, 1 thought")
+      // …and the notice itself stays visible.
+      expect(frame).toContain("Instructions updated: core/codemode")
+      expect(frame).toContain("Notice answer")
+    },
+    [...messages, ...notices],
+    "2 commands, 2 thoughts",
   )
 }, 20000)
 
