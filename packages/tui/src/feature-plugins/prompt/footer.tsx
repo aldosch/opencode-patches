@@ -5,6 +5,7 @@ import { TextAttributes } from "@opentui/core"
 import { useInteractivity } from "../../context/interactivity"
 import { useConfig } from "../../config"
 import { createGoal, GoalStatus } from "./goal"
+import { busyCounts, busyTab } from "../../routes/session/composer/tabs"
 
 export function PromptFooter(props: {
   context: Plugin.Context
@@ -14,21 +15,18 @@ export function PromptFooter(props: {
 }) {
   const dimensions = useTerminalDimensions()
   const [liveHovered, setLiveHovered] = createSignal(false)
-  const subagents = createMemo(() => {
-    if (!props.sessionID) return 0
-    const count = props.context.data.session
-      .family(props.sessionID)
-      .filter((id) => id !== props.sessionID && props.context.data.session.status(id) === "running").length
-    return count ? `${count} subagent${count === 1 ? "" : "s"}` : undefined
-  })
-  const shells = createMemo(() => {
-    if (!props.sessionID) return 0
-    const count = props.context.data.shell
-      .list(props.context.location)
-      .filter((shell) => shell.metadata.sessionID === props.sessionID).length
-    return count ? `${count} shell${count === 1 ? "" : "s"}` : undefined
-  })
-  const live = createMemo(() => Boolean(subagents() || shells()))
+  const counts = createMemo(() =>
+    props.sessionID
+      ? busyCounts({ data: props.context.data, sessionID: props.sessionID, location: props.context.location })
+      : { scripts: 0, subagents: 0, shells: 0 },
+  )
+  const live = createMemo(() =>
+    [
+      label(counts().scripts, "script"),
+      label(counts().subagents, "subagent"),
+      label(counts().shells, "shell"),
+    ].filter((item): item is string => Boolean(item)),
+  )
   const goal = createGoal(props.context, () => props.sessionID)
   // Prompt hints read as disabled while the session does not own input, e.g. while a side panel is focused.
   const interactive = useInteractivity()
@@ -40,16 +38,14 @@ export function PromptFooter(props: {
     <Switch>
       <Match when={props.mode === "normal"}>
         <Switch>
-          <Match when={goal() || live()}>
+          <Match when={goal() || live().length > 0}>
             <box flexDirection="row" flexShrink={props.showDetails ? 0 : 1} minWidth={0}>
-              <Show when={live()}>
+              <Show when={live().length > 0}>
                 <box
                   flexShrink={0}
                   onMouseOver={() => setLiveHovered(true)}
                   onMouseOut={() => setLiveHovered(false)}
-                  onMouseUp={() =>
-                    props.context.keymap.dispatch("session.child.first", subagents() ? "subagents" : "shell")
-                  }
+                  onMouseUp={() => props.context.keymap.dispatch("session.child.first", busyTab(counts()))}
                 >
                   <text
                     fg={liveHovered() ? props.context.theme.text.base : props.context.theme.text.muted}
@@ -58,14 +54,12 @@ export function PromptFooter(props: {
                     <Show when={shortcut("session.child.first")}>
                       {(value) => <span style={{ fg: props.context.theme.text.base }}>{value()} </span>}
                     </Show>
-                    <Show when={subagents()}>{(value) => <>{value()}</>}</Show>
-                    <Show when={subagents() && shells()}> · </Show>
-                    <Show when={shells()}>{(value) => <>{value()}</>}</Show>
+                    {live().join(" · ")}
                   </text>
                 </box>
               </Show>
               <Show when={props.sessionID && goal()}>
-                <Show when={live()}>
+                <Show when={live().length > 0}>
                   <text fg={props.context.theme.text.muted} wrapMode="none" flexShrink={0}>
                     {" · "}
                   </text>
@@ -122,4 +116,8 @@ export default Plugin.define({
     })
   },
 })
+
+function label(count: number, noun: string) {
+  return count ? `${count} ${noun}${count === 1 ? "" : "s"}` : undefined
+}
 
