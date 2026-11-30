@@ -32,6 +32,7 @@ import {
   RGBA,
   MouseButton,
   MouseEvent,
+  type Renderable,
 } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
 import {
@@ -315,13 +316,20 @@ export function Session(props: {
   // Low verbosity collapses each response to its final answer plus one count
   // summary; the hidden step rows come back while the summary is expanded.
   const [expandedSteps, setExpandedSteps] = createSignal<Set<string>>(new Set())
-  const toggleSteps = (key: string, expand: boolean) =>
+  const toggleSteps = (key: string, expand: boolean, anchor?: Renderable | null) => {
+    // Keeps the toggled summary's row on its viewport row through the next layout, unless the
+    // response ends the transcript while the reader follows the bottom (it would open off screen).
+    const index = [...(steps()?.summary ?? [])].find(([, info]) => info.key === key)?.[0]
+    const last = rows.findLast((row) => row.type !== "assistant-footer" && row.type !== "turn-usage")
+    const ending = index !== undefined && rows[index] === last
+    if (anchor && !(ending && !isAwayFromBottom())) afterLayout(scroll.anchor(anchor))
     setExpandedSteps((previous) => {
       const next = new Set(previous)
       if (expand) next.add(key)
       else next.delete(key)
       return next
     })
+  }
   const steps = createMemo(() =>
     (config.session?.verbosity ?? defaultVerbosity) === "low"
       ? planStepCollapse(
@@ -1876,7 +1884,7 @@ type SessionRowViewProps = {
   suppressed?: boolean
   bare?: boolean
   summary?: StepSummaryInfo
-  onSummaryToggle?: (key: string, expand: boolean) => void
+  onSummaryToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void
 }
 
 function SessionRowView(props: SessionRowViewProps) {
@@ -1921,7 +1929,7 @@ function SessionRowView(props: SessionRowViewProps) {
 }
 
 /** The collapsed count summary for an answered response; left-click expands its steps, right-click collapses. */
-function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string, expand: boolean) => void }) {
+function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void }) {
   const theme = useTheme()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
@@ -1936,7 +1944,7 @@ function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string,
       onMouseOut={() => setHover(false)}
       onMouseUp={(event) => {
         if (renderer.getSelection()?.getSelectedText()) return
-        props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT)
+        props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT, event.currentTarget)
       }}
     >
       {props.item.label}

@@ -340,10 +340,10 @@ test("the running response keeps its current step and opens it in place", async 
 test("collapsing details that no longer overflow hides Jump to latest", async () => {
   await withSession(async (setup) => {
     const label = "24 commands"
-    const click = async () => {
+    const click = async (button?: Parameters<typeof setup.mockMouse.click>[2]) => {
       // A second click on the same cell within 500ms would select a word instead.
       setup.renderer.clearSelection()
-      await setup.mockMouse.click(8, rowOf(setup.captureCharFrame(), label))
+      await setup.mockMouse.click(8, rowOf(setup.captureCharFrame(), label), button)
     }
     expect(setup.captureCharFrame()).not.toContain("Jump to latest")
 
@@ -355,7 +355,8 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     )
     await setup.waitForFrame((frame) => frame.includes("Tall prompt") && frame.includes("Jump to latest"))
 
-    await click()
+    // Patch: left-click expands (never collapses), so collapse with a right-click.
+    await click(MouseButton.RIGHT)
     await setup.waitForFrame((frame) => frame.includes(`+ ${label}`) && frame.includes("Tall answer"))
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
   }, tall)
