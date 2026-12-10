@@ -51,6 +51,28 @@ export function busyLabel(part: Item["part"]) {
   return `${part.state.status === "streaming" ? "Preparing" : "Running"} ${noun}…`
 }
 
+/** What a running item is working on, e.g. the command it runs or the file it touches, shown under a busy summary. */
+export function busyDetail(part: Item["part"]): string | undefined {
+  if (part.type === "reasoning") return undefined
+  const input = typeof part.state.input === "string" ? {} : (part.state.input ?? {})
+  const name = canonicalToolName(part.name)
+  const detail =
+    firstString(input.command) ??
+    firstString(input.filePath) ??
+    firstString(input.path) ??
+    firstString(input.pattern) ??
+    firstString(input.url) ??
+    firstString(input.query) ??
+    firstString(input.description)
+  if (detail !== undefined) return detail
+  const noun = name === "shell" ? "command" : name === "execute" ? "code" : name
+  return `${part.state.status === "streaming" ? "Preparing" : "Running"} ${noun}…`
+}
+
+function firstString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim() : undefined
+}
+
 /**
  * Low verbosity's activity summary, e.g. "3 commands, 1 edit, 2 thoughts, 4 reads".
  * The label counts only finished work; running items are reported through `active`.

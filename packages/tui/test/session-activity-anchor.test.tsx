@@ -339,6 +339,61 @@ test("the running response keeps its current step and opens it in place", async 
   )
 }, 20000)
 
+// A streaming turn whose latest command is still running: the collapsed summary
+// must show what the agent is working on under the counts.
+const streamingRunning: SessionMessageInfo[] = [
+  { type: "user", id: "user-streaming-run", text: "Streaming running prompt", time: { created: 400 } },
+  {
+    type: "assistant",
+    id: "assistant-streaming-run",
+    agent: "build",
+    model,
+    time: { created: 401 },
+    content: [
+      {
+        type: "tool" as const,
+        id: "shell-run-0",
+        name: "shell",
+        time: { created: 401, completed: 402 },
+        state: {
+          status: "completed" as const,
+          input: { command: "echo finished step" },
+          content: [{ type: "text" as const, text: "done" }] as [{ type: "text"; text: string }],
+          metadata: {},
+        },
+      },
+      {
+        type: "tool" as const,
+        id: "shell-run-1",
+        name: "shell",
+        time: { created: 402 },
+        state: {
+          status: "running" as const,
+          input: { command: "portless web pnpm dev" },
+          metadata: {},
+        },
+      },
+    ],
+  },
+]
+
+test("a running step shows its command under the count summary", async () => {
+  await withSession(
+    async (setup) => {
+      const frame = setup.captureCharFrame()
+      // The finished work counts, and the running command shows under the summary
+      // instead of hiding inside the collapsed steps.
+      expect(frame).toContain("1 command")
+      expect(frame).toContain("portless web pnpm dev")
+      // The running command is the summary's detail line, not an expanded step row.
+      const rows = frame.split("\n").filter((line) => line.includes("portless web pnpm dev"))
+      expect(rows.length).toBe(1)
+    },
+    [...messages, ...streamingRunning],
+    "portless web pnpm dev",
+  )
+}, 20000)
+
 test("collapsing details that no longer overflow hides Jump to latest", async () => {
   await withSession(async (setup) => {
     const label = "24 commands"

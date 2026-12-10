@@ -2014,24 +2014,40 @@ function SessionRowView(props: SessionRowViewProps) {
 /** The collapsed count summary for an answered response; left-click expands its steps, right-click collapses. */
 function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void }) {
   const theme = useTheme()
+  const ctx = use()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
+  const detail = () =>
+    props.item.detail && !props.item.expanded && props.item.active
+      ? Locale.truncateWidth(props.item.detail, Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH))
+      : undefined
   return (
-    <InlineToolRow
-      icon={props.item.expanded ? "−" : "+"}
-      color={hover() ? theme.text.base : theme.text.muted}
-      complete={true}
-      pending=""
-      spinner={!props.item.expanded && props.item.active}
-      onMouseOver={() => setHover(true)}
-      onMouseOut={() => setHover(false)}
-      onMouseUp={(event) => {
-        if (renderer.getSelection()?.getSelectedText()) return
-        props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT, event.currentTarget)
-      }}
-    >
-      {props.item.label}
-    </InlineToolRow>
+    <box flexShrink={0}>
+      <InlineToolRow
+        icon={props.item.expanded ? "−" : "+"}
+        color={hover() ? theme.text.base : theme.text.muted}
+        complete={true}
+        pending=""
+        spinner={!props.item.expanded && props.item.active}
+        onMouseOver={() => setHover(true)}
+        onMouseOut={() => setHover(false)}
+        onMouseUp={(event) => {
+          if (renderer.getSelection()?.getSelectedText()) return
+          props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT, event.currentTarget)
+        }}
+      >
+        {props.item.label}
+      </InlineToolRow>
+      <Show when={detail()}>
+        {(current) => (
+          <box paddingLeft={3 + INLINE_TOOL_ICON_WIDTH}>
+            <text wrapMode="none" fg={theme.text.muted}>
+              {current()}
+            </text>
+          </box>
+        )}
+      </Show>
+    </box>
   )
 }
 

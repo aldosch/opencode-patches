@@ -1,5 +1,5 @@
 import type { SessionMessageInfo } from "@opencode/client"
-import { activitySummary, busyLabel, isActive, type Item } from "./activity-summary"
+import { activitySummary, busyDetail, busyLabel, isActive, type Item } from "./activity-summary"
 import { visitEntries } from "./anchor-view"
 import { groupRefs, instructionPaths, type PartRef, type SessionRow } from "./grouping/session"
 import { resolvePart } from "./rows"
@@ -10,6 +10,8 @@ export type StepSummaryInfo = {
   expanded: boolean
   /** Something in the response is still running; the summary row spins while collapsed. */
   active: boolean
+  /** What the running step is working on, shown under the collapsed summary while it runs. */
+  detail?: string
 }
 
 export type StepPlan = {
@@ -65,7 +67,13 @@ export function planStepCollapse(
     }
     const count = turnSummary(rows, groups, message, answered)
     if (count.label === "" && !count.active) return
-    summary.set(anchor, { key, label: count.label, expanded: open, active: count.active })
+    summary.set(anchor, {
+      key,
+      label: count.label,
+      expanded: open,
+      active: count.active,
+      detail: count.detail,
+    })
   }
   rows.forEach((row, index) => {
     if (row.type !== "message") return
@@ -105,10 +113,11 @@ function turnSummary(
     })
   }
   const result = activitySummary(items, files.size, closed)
-  const current = items.find((item) => isActive(item, closed))
+  const current = items.findLast((item) => isActive(item, closed))
   return {
     label: result.label || (current ? busyLabel(current.part) : ""),
     active: result.active,
+    detail: current && result.active ? busyDetail(current.part) : undefined,
   }
 }
 
