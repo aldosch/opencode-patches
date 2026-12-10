@@ -95,7 +95,10 @@ export function DialogSessionList() {
     },
   )
 
-  const currentSessionID = createMemo(() => (route.data.type === "session" ? route.data.sessionID : undefined))
+  // The routed session may be a child (subagent); the list shows roots, so highlight the root.
+  const currentSessionID = createMemo(() =>
+    route.data.type === "session" ? data.session.root(route.data.sessionID) : undefined,
+  )
   const localSessions = createMemo(() => {
     const raw = filter().trim()
     const query = raw.toLowerCase()
@@ -238,7 +241,8 @@ export function DialogSessionList() {
       options={options()}
       skipFilter={true}
       current={currentSessionID()}
-      focusCurrent={false}
+      // Selection starts on the open session while the list is unfiltered; typing searches from the top.
+      focusCurrent={filter() === ""}
       preserveSelection
       onFilter={(query) => {
         setFilter(query)

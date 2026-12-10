@@ -917,7 +917,8 @@ function DialogSelectRow(props: {
   const newDesigns = useNewDesigns()
   const text = createMemo(() => {
     if (props.active) return props.activeColor ?? theme.text.action.primary.focused
-    if (props.current && !newDesigns()) return theme.text.formfield.selected
+    // The open session/model/theme reads in the same color as its marker, so the current row reads at a glance.
+    if (props.current) return theme.text.formfield.selected
     return theme.text.base
   })
   // Secondary text (description and footer).

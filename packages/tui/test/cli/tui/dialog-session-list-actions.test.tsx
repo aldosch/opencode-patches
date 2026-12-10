@@ -191,6 +191,18 @@ test("rename after arming delete prefills the session title", async () => {
   expect(await renamed.promise).toMatchObject({ title: "Disposable session" })
 })
 
+test("the list opens with the cursor on the current session", async () => {
+  const now = Date.now()
+  await using setup = await renderSessionList(
+    ["C", "B", "A"].map((name, index) => session(`ses_${name}`, `session-${name}`, now - index * 1000)),
+    undefined,
+    { current: "ses_B", newDesigns: true },
+  )
+  await setup.app.waitForFrame((frame) =>
+    frame.split("\n").some((line) => line.includes("┃") && line.includes("session-B")),
+  )
+})
+
 test("a running current session keeps the current marker color on its spinner", async () => {
   const now = Date.now()
   await using setup = await renderSessionList(
@@ -199,7 +211,8 @@ test("a running current session keeps the current marker color on its spinner", 
     { current: "ses_B", running: ["ses_A", "ses_B"], newDesigns: true },
   )
   await setup.app.waitForFrame((frame) => frame.split("\n").filter((line) => line.includes("⋯")).length === 2)
-  // The cursor opens on the top row, so the current row is drawn unselected.
+  // The cursor opens on the current session; move up so the current row is drawn unselected.
+  setup.app.mockInput.pressArrow("up")
   await setup.app.waitForFrame((frame) =>
     frame.split("\n").some((line) => line.includes("┃") && line.includes("session-C")),
   )
