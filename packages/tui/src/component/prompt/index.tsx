@@ -64,6 +64,7 @@ import { useToast } from "../../ui/toast"
 import { createFadeIn } from "../../util/signal"
 import { DialogSkill } from "../dialog-skill"
 import { useConfig, useCursorStyle } from "../../config"
+import { withTimestampedFallback } from "@opencode/util/session-title-fallback"
 import { useRichMedia } from "../../config/flag"
 import { usePromptMove } from "./move"
 import {
@@ -1757,6 +1758,12 @@ export function Prompt(props: PromptProps) {
     if (!label) return
     return truncateFilePath(label, locationWidth())
   })
+  const sessionTitle = createMemo(() => {
+    if (!props.sessionID) return
+    const session = data.session.get(props.sessionID)
+    if (!session) return
+    return withTimestampedFallback(session)
+  })
   const locationActions = useWorkingDirectoryActions({
     directory: () => footerLocation()?.directory,
     onMove: () => void move.open(),
@@ -2002,20 +2009,31 @@ export function Prompt(props: PromptProps) {
                     </box>
                   </Match>
                   <Match when={true}>
-                    <Show when={config.chrome?.location !== false && locationLabelDisplay()} fallback={<text />}>
-                      {(location) => (
-                        <text
-                          id="prompt.footer.location"
-                          fg={locationActions.hovered() ? theme.text.base : theme.text.muted}
-                          wrapMode="none"
-                          truncate
-                          flexGrow={1}
-                          flexShrink={1}
-                          onMouseOver={locationActions.onMouseOver}
-                          onMouseOut={locationActions.onMouseOut}
-                          onMouseUp={locationActions.onMouseUp}
-                        >
-                          {location()}
+                    <Show
+                      when={config.chrome?.session_title !== false && sessionTitle()}
+                      fallback={
+                        <Show when={config.chrome?.location !== false && locationLabelDisplay()} fallback={<text />}>
+                          {(location) => (
+                            <text
+                              id="prompt.footer.location"
+                              fg={locationActions.hovered() ? theme.text.base : theme.text.muted}
+                              wrapMode="none"
+                              truncate
+                              flexGrow={1}
+                              flexShrink={1}
+                              onMouseOver={locationActions.onMouseOver}
+                              onMouseOut={locationActions.onMouseOut}
+                              onMouseUp={locationActions.onMouseUp}
+                            >
+                              {location()}
+                            </text>
+                          )}
+                        </Show>
+                      }
+                    >
+                      {(title) => (
+                        <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1} flexShrink={1}>
+                          {title()}
                         </text>
                       )}
                     </Show>

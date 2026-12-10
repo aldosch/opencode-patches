@@ -86,6 +86,9 @@ export const Chrome = Schema.Struct({
   location: Schema.optional(Schema.Boolean).annotate({
     description: "Show the working directory in the prompt footer (default: true)",
   }),
+  session_title: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the open session's title in the prompt footer (default: true)",
+  }),
 }).annotate({ description: "Cosmetic TUI chrome toggles" })
 
 export const Info = Schema.Struct({
