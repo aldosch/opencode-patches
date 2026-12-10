@@ -1094,6 +1094,9 @@ export function Session(props: {
     findSeek = undefined
     batch(() => {
       setFindOpen(false)
+      // Leaving Find also leaves the navigation state its jumps set, so a match
+      // centered near the end does not park the view past the last message.
+      clearMessageNavigation()
       setFindQuery("")
       setFindSelected(undefined)
       setFindShown(reconcile({}))
@@ -1811,7 +1814,10 @@ export function Session(props: {
                 flexGrow={1}
                 scrollAcceleration={scrollAcceleration()}
                 onMouseScroll={(event) => {
-                  if (firstJump()) clearMessageNavigation()
+                  // A wheel scroll ends message navigation the way the scroll commands do, so the
+                  // view can rest at the bottom again and follow new activity. Find keeps its
+                  // navigation while open, since the wheel moves between matches.
+                  if (!findOpen()) clearMessageNavigation()
                   if (event.scroll?.direction === "up" && revealOlderRows()) return
                   if (event.scroll?.direction === "down" && revealNewerRows()) return
                   updateAwayFromBottom()
