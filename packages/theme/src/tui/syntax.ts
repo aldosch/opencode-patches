@@ -1,4 +1,4 @@
-import { SyntaxStyle, type NativeResourceOwner, type RGBA, type ThemeTokenStyle } from "@opentui/core"
+import { SyntaxStyle, type NativeResourceOwner, RGBA, type ThemeTokenStyle } from "@opentui/core"
 import type { ResolvedThemeTokens } from "./index.js"
 
 export function generateSyntax(theme: ResolvedThemeTokens, owner: NativeResourceOwner) {
@@ -15,8 +15,10 @@ export function generateSyntax(theme: ResolvedThemeTokens, owner: NativeResource
     rule(["extmark.skill"], (theme.categorical[1] ?? theme.categorical[0])[step], { bold: true }),
     rule(
       ["extmark.paste"],
-      // The page color: dark in dark mode, light in light mode. A transparent page (the system theme) falls back to the selected-row text.
-      theme.background.base.a === 1 ? theme.background.base : theme.text.action.primary.focused,
+      // Text sits on the warning chip, so it must contrast with the warning color, not the page. The page
+      // color pairs with the warning in both modes; a transparent page (the system theme) has no page color,
+      // so pick black or white by the chip's luminance.
+      pasteChipForeground(theme.background.base, feedback.warning.base),
       {
         background: feedback.warning.base,
         bold: true,
@@ -96,4 +98,13 @@ function rule(
   style: Omit<ThemeTokenStyle["style"], "foreground"> = {},
 ): ThemeTokenStyle {
   return { scope, style: { foreground, ...style } }
+}
+
+function pasteChipForeground(page: RGBA, warning: RGBA) {
+  if (page.a === 1) return page
+  return luminance(warning) > 0.5 ? RGBA.fromInts(0, 0, 0) : RGBA.fromInts(255, 255, 255)
+}
+
+function luminance(color: RGBA) {
+  return 0.299 * color.r + 0.587 * color.g + 0.114 * color.b
 }
