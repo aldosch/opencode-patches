@@ -136,7 +136,7 @@ const tall: SessionMessageInfo[] = [
 
 async function withSession(run: (setup: Setup) => Promise<void>, history = messages, wait?: string) {
   await using state = await tmpdir()
-  const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true })
+  const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true, targetFps: 240, maxFps: 1000 })
   await setup.renderer.setupTerminal()
   setup.renderer.start()
   const calls = createFetch((url) => {
@@ -148,6 +148,7 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
   }, createEventStream())
   const server = Bun.serve({ port: 0, idleTimeout: 0, fetch: (request) => calls.fetch(request) })
   const { run: runApp } = await import("../src/app")
+  const ready = Promise.withResolvers<void>()
   const task = Effect.runPromise(
     runApp({
       app: { name: "test", version: "test", channel: "test" },
@@ -158,11 +159,12 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
       },
       packages: { prepare: async () => ({ directory: "" }) },
       args: { sessionID: session.id },
-      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
+      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: ready.resolve }),
       log: () => {},
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
+    await Promise.race([ready.promise, task])
     await setup.waitForFrame((frame) =>
       frame.includes(wait ?? (history === messages ? "Turn 5 answer" : history === tall ? "Tall answer" : "1 command")),
     )
@@ -195,15 +197,15 @@ test("clicking a response summary reveals its steps, right-click hides them agai
     async (setup) => {
       const row = rowOf(setup.captureCharFrame(), "3 commands")
       expect(row).toBeGreaterThan(0)
-      // Stay outside OpenTUI's 500ms multi-click window so a click is not a word selection.
-      await Bun.sleep(550)
+      // Reset OpenTUI's multi-click history synchronously so a click is not a word selection.
+      setup.renderer.clearSelection()
       await setup.mockMouse.click(8, row)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const expanded = setup.captureCharFrame()
       expect(expanded).toContain("− 3 commands")
       expect(expanded).toContain("echo turn 1 step 0")
 
-      await Bun.sleep(550)
+      setup.renderer.clearSelection()
       // The expansion scrolls; find the summary's current row before collapsing.
       await setup.mockMouse.click(8, rowOf(expanded, "3 commands"), MouseButton.RIGHT)
       await setup.waitForVisualIdle({ quietFrames: 3 })
@@ -320,13 +322,13 @@ test("the running response keeps its current step and opens it in place", async 
     async (setup) => {
       const row = rowOf(setup.captureCharFrame(), "1 command")
       expect(row).toBeGreaterThan(0)
-      await Bun.sleep(550)
+      setup.renderer.clearSelection()
       await setup.mockMouse.click(8, row)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const expanded = setup.captureCharFrame()
       expect(expanded).toContain("running step 0 output")
 
-      await Bun.sleep(550)
+      setup.renderer.clearSelection()
       await setup.mockMouse.click(8, rowOf(expanded, "1 command"), MouseButton.RIGHT)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const collapsed = setup.captureCharFrame()

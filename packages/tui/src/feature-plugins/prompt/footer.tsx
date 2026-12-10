@@ -3,15 +3,16 @@ import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { TextAttributes } from "@opentui/core"
 import { useInteractivity } from "../../context/interactivity"
-import { useConfig } from "../../config"
 import { createGoal, GoalStatus } from "./goal"
 import { busyCounts, busyTab } from "../../routes/session/composer/tabs"
+import { useConfig } from "../../config"
 
 export function PromptFooter(props: {
   context: Plugin.Context
   sessionID?: string
   mode: "normal" | "shell"
   showDetails: boolean
+  hints?: boolean
 }) {
   const dimensions = useTerminalDimensions()
   const [liveHovered, setLiveHovered] = createSignal(false)
@@ -30,8 +31,10 @@ export function PromptFooter(props: {
   const goal = createGoal(props.context, () => props.sessionID)
   // Prompt hints read as disabled while the session does not own input, e.g. while a side panel is focused.
   const interactive = useInteractivity()
-  const hints = useConfig().data.chrome?.hints !== false
+  const hints = props.hints !== false && useConfig().data.chrome?.hints !== false
   const shortcut = (id: string) => props.context.keymap.shortcuts(id)[0]
+  // The patch removes the prompt meta row (usage/cost), so the footer always
+  // renders the collapsed layout; upstream's status-driven branch stays out.
   const layout = createMemo(() => ({ shortcuts: hints && dimensions().width >= 44 }))
 
   return (
@@ -110,9 +113,18 @@ export default Plugin.define({
   setup(context) {
     context.ui.slot({
       append: "prompt.footer",
-      render: (props) => (
-        <PromptFooter context={context} sessionID={props.sessionID} mode={props.mode} showDetails={props.showDetails} />
-      ),
+      render: (props) => {
+        const config = useConfig().data
+        return (
+          <PromptFooter
+            context={context}
+            sessionID={props.sessionID}
+            mode={props.mode}
+            showDetails={props.showDetails}
+            hints={config.prompt?.hints}
+          />
+        )
+      },
     })
   },
 })
