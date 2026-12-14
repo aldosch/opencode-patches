@@ -80,7 +80,7 @@ function firstString(value: unknown): string | undefined {
  */
 export const activitySymbols = {
   thought: "\uea61", // lightbulb
-  command: "\uf120", // terminal prompt
+  command: "\uea85", // terminal
   edit: "\uea7b", // file
   read: "\uea70", // eye
   tool: "\ueaf8", // gear
