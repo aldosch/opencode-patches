@@ -88,6 +88,12 @@ export const activitySymbols = {
 }
 
 /**
+ * Read-only research tools count as reads: they consume information without changing anything,
+ * so plan-style threads read as eyes rather than a pile of generic tools.
+ */
+const readTools = new Set(["read", "grep", "glob", "list", "webfetch", "websearch"])
+
+/**
  * Low verbosity's activity summary, e.g. "✻ 1 · ❯ 3 · ✎ 2" in the symbols above.
  * The label counts only finished work; running items are reported through `active`.
  * Code-mode `execute` counts its finished nested calls rather than itself.
@@ -108,7 +114,7 @@ export function activitySummary(items: readonly Item[], instructions: number, cl
         item.part.state.status === "streaming" ? undefined : item.part.state.metadata?.toolCalls,
       ).filter((call) => call.status !== "running")
       calls.forEach((call) => {
-        if (canonicalToolName(call.tool) === "read") counts.read++
+        if (readTools.has(canonicalToolName(call.tool))) counts.read++
         else counts.tool++
       })
       // With no finished nested calls to count, a finished execute counts as itself.
@@ -117,7 +123,7 @@ export function activitySummary(items: readonly Item[], instructions: number, cl
     }
     if (isActive(item, closed)) return
     if (name === "shell") counts.command++
-    else if (name === "read") counts.read++
+    else if (readTools.has(name)) counts.read++
     else if (name === "edit" || name === "write" || name === "patch") counts.edit++
     else counts.tool++
   })

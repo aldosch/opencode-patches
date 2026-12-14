@@ -95,21 +95,24 @@ export function planStepCollapse(
       if (item?.type !== "assistant" || item.error) continue
       hidden.add(index)
     }
-    const count = turnSummary(rows, groups, message, answered)
-    if (count.label === "" && !count.active) return
     // "Still working" is the last step's completion, not the footer row: steps that end
     // tool-calls or with an unknown finish never render one, even after the turn settles.
+    // Between steps nothing is actively running, yet the turn streams on, so the two
+    // signals merge into one working state.
     const ids = responseMessages(rows, segment, message)
     const lastID = ids.at(-1)
     const lastItem = lastID ? message(lastID) : undefined
     const streaming = lastItem?.type === "assistant" && lastItem.time.completed === undefined
+    const count = turnSummary(rows, groups, message, answered)
+    if (count.label === "" && !count.active && !streaming) return
+    const active = count.active || streaming
     summary.set(anchor, {
       key,
       label: count.label,
       // A response still streaming (or with running work) always shows its counts; a
       // settled one starts tucked away until its summary is clicked.
-      level: (count.active || streaming) && stored === "collapsed" ? "counts" : stored,
-      active: count.active,
+      level: active && stored === "collapsed" ? "counts" : stored,
+      active,
       detail: count.detail,
       messages: ids,
     })

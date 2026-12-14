@@ -183,7 +183,7 @@ test("activity summary counts finished work by category", () => {
     { message, part: tool("g1", "grep") },
   ]
   expect(activitySummary(items, 2)).toEqual({
-    label: `${activitySymbols.thought} 1  ${activitySymbols.command} 2  ${activitySymbols.edit} 2  ${activitySymbols.read} 1  ${activitySymbols.tool} 1  ${activitySymbols.instruction} 2`,
+    label: `${activitySymbols.thought} 1  ${activitySymbols.command} 2  ${activitySymbols.edit} 2  ${activitySymbols.read} 2  ${activitySymbols.instruction} 2`,
     active: false,
   })
 })
