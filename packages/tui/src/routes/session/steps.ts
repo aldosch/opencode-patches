@@ -63,15 +63,6 @@ export function planStepCollapse(
         if (index === anchor || !narrated(index)) continue
         hidden.add(index)
       }
-      // The summary row carries the response's meta while collapsed, so the footer would
-      // repeat it. Keep the footer when it has notices to show, such as an error.
-      for (const index of segment) {
-        const row = rows[index]
-        if (row.type !== "assistant-footer") continue
-        const item = message(row.messageID)
-        if (item?.type !== "assistant" || item.error) continue
-        hidden.add(index)
-      }
       // Background task completions ("Shell finished", "Script finished") are activity noise
       // under the collapsed summary; instructions and error notices stay visible.
       for (const index of segment) {
@@ -86,6 +77,15 @@ export function planStepCollapse(
     } else {
       // The summary replaces the step headers: groups render their content only.
       for (const index of groups) bare.add(index)
+    }
+    // The summary row carries the response's meta collapsed, and shows it above the steps
+    // expanded, so the footer would repeat it. Keep the footer when it has notices, such as an error.
+    for (const index of segment) {
+      const row = rows[index]
+      if (row.type !== "assistant-footer") continue
+      const item = message(row.messageID)
+      if (item?.type !== "assistant" || item.error) continue
+      hidden.add(index)
     }
     const count = turnSummary(rows, groups, message, answered)
     if (count.label === "" && !count.active) return

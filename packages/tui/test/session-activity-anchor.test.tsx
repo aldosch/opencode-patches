@@ -209,7 +209,8 @@ test("clicking a response summary reveals its steps, right-click hides them agai
       await setup.mockMouse.click(8, row)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const expanded = setup.captureCharFrame()
-      expect(expanded).toContain(command(3))
+      // Expanded, the meta renders above the steps instead of the footer.
+      expect(expanded).toContain(`fixture/fixture  ${command(3)}`)
       expect(expanded).toContain("echo turn 1 step 0")
 
       setup.renderer.clearSelection()

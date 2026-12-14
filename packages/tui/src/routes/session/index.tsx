@@ -2052,13 +2052,19 @@ function StepSummaryRow(props: {
   const cost = createMemo(() => responses().reduce((sum, value) => sum + (value.cost ?? 0), 0))
   const agent = createMemo(() => last()?.agent ?? "build")
 
-  // While expanded the response's own footer carries the meta, so the summary keeps the counts.
-  // The meta only renders for a settled turn; while it runs, the counts and detail line carry the state.
+  // The meta settles with the turn: counts while it runs, and model · duration · % · $ around
+  // them once it does. Expanded, the model joins the top of the block instead of the footer.
   const meta = createMemo(() => {
     const counts = props.item.label ? [props.item.label] : []
     const value = last()
-    if (!value || props.item.expanded || props.item.active) return counts
+    if (!value || props.item.active) return counts
     const parts = [...counts]
+    if (props.item.expanded) {
+      parts.unshift(
+        ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
+          `${value.model.providerID}/${value.model.id}`,
+      )
+    }
     const usage = percent()
     if (usage !== undefined) parts.push(`${usage}%`)
     if (cost() > 0) parts.push(money.format(cost()))
