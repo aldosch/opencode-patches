@@ -89,6 +89,9 @@ export const Chrome = Schema.Struct({
   session_header: Schema.optional(Schema.Boolean).annotate({
     description: "Show the session header (title, context usage, cost) at the top of the session view (default: true)",
   }),
+  jump_to_latest: Schema.optional(Schema.Boolean).annotate({
+    description: "Show the Jump to latest affordance when the transcript is scrolled up (default: true)",
+  }),
 }).annotate({ description: "Cosmetic TUI chrome toggles" })
 
 export const Info = Schema.Struct({

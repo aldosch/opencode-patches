@@ -1865,7 +1865,7 @@ export function Session(props: {
               <Show when={firstJump()}>
                 <text fg={theme.text.feedback.info.base}>Loading session history…</text>
               </Show>
-              <Show when={!firstJump() && awayFromBottom()}>
+              <Show when={config.chrome?.jump_to_latest !== false && !firstJump() && awayFromBottom()}>
                 <box
                   id="session-jump-to-latest"
                   paddingLeft={1}
