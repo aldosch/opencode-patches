@@ -2044,6 +2044,12 @@ function StepSummaryRow(props: {
     if (!value || !range) return 0
     return SessionTurn.duration(messages(), value, range)
   })
+  const rate = createMemo(() => {
+    const value = last()
+    const range = turn()
+    if (!value || !range) return
+    return SessionTurn.tokensPerSecond(messages(), value, range)
+  })
   const percent = createMemo(() => {
     const value = last()
     if (!value) return
@@ -2052,8 +2058,8 @@ function StepSummaryRow(props: {
   const cost = createMemo(() => responses().reduce((sum, value) => sum + (value.cost ?? 0), 0))
   const agent = createMemo(() => last()?.agent ?? "build")
 
-  // The meta settles with the turn: counts while it runs, and model · duration · % · $ around
-  // them once it does. Expanded, the model joins the top of the block instead of the footer.
+  // The meta settles with the turn: counts, $, and duration while collapsed; the model, context %,
+  // and output speed join when the steps are expanded, above them instead of in the footer.
   const meta = createMemo(() => {
     const counts = props.item.label ? [props.item.label] : []
     const value = last()
@@ -2064,9 +2070,11 @@ function StepSummaryRow(props: {
         ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
           `${value.model.providerID}/${value.model.id}`,
       )
+      const usage = percent()
+      if (usage !== undefined) parts.push(`${usage}%`)
+      const speed = rate()
+      if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
     }
-    const usage = percent()
-    if (usage !== undefined) parts.push(`${usage}%`)
     if (cost() > 0) parts.push(money.format(cost()))
     if (duration() > 0) parts.push(Locale.duration(duration()))
     return parts
