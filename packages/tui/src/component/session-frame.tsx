@@ -25,6 +25,7 @@ import { PaneResizeHandle } from "../ui/pane-resize-handle"
 import { useToast } from "../ui/toast"
 import { TerminalPane } from "./terminal-pane"
 import { PanelHost } from "./panel-host"
+import { SessionHeader } from "./session-header"
 import { useMedia } from "../context/media"
 
 export function SessionFrame(props: { sessionID: string; verticalTabsWidth: number }) {
@@ -277,142 +278,147 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
   }))
 
   return (
-    <box
-      flexGrow={1}
-      minWidth={0}
-      minHeight={0}
-      flexDirection="row"
-      position="relative"
-      onMouseDrag={paneResize.onMouseDrag}
-      onMouseDragEnd={finishPaneResize}
-      onMouseUp={finishPaneResize}
-    >
+    <box flexGrow={1} minWidth={0} minHeight={0} flexDirection="column">
+      <Show when={!fullscreen()}>
+        <SessionHeader sessionID={props.sessionID} />
+      </Show>
       <box
-        id="session-pane"
-        ref={(value: BoxRenderable) => (sessionNode = value)}
         flexGrow={1}
-        flexBasis={0}
         minWidth={0}
         minHeight={0}
-        position={fullscreen() ? "absolute" : "relative"}
-        visible={!fullscreen()}
-        width={fullscreen() ? Math.max(0, panels.width() - paneResize.size()) : undefined}
-        height="100%"
-        onSizeChange={function () {
-          setSessionWidth(this.width)
-        }}
+        flexDirection="row"
+        position="relative"
+        onMouseDrag={paneResize.onMouseDrag}
+        onMouseDragEnd={finishPaneResize}
+        onMouseUp={finishPaneResize}
       >
-        <InteractivityProvider enabled={activePane() === "session" && !fullscreen()}>
-          <Session
-            scrollRef={(value) => (sessionScroll = value)}
-            verticalTabsWidth={props.verticalTabsWidth}
-            promptMuted={activePane() !== "session"}
-            sidebarVisible={rightPane() === "sidebar"}
-            onToggleSidebar={toggleSidebar}
-            terminals={sessions.available()}
-            visibleTerminalID={rightPane() === "terminal" ? selectedTerminal()?.id : undefined}
-            onTerminalPicker={(show) => (showTerminals = show)}
-            width={sessionWidth()}
-          />
-        </InteractivityProvider>
-        <Show when={activePane() === "right"}>
-          <box
-            position="absolute"
-            left={0}
-            top={0}
-            width="100%"
-            height="100%"
-            zIndex={1}
-            onMouseScroll={(event) => {
-              if (!sessionScroll || sessionScroll.isDestroyed) return
-              const viewport = sessionScroll.viewport
-              if (event.x < viewport.x || event.x >= viewport.x + viewport.width) return
-              if (event.y < viewport.y || event.y >= viewport.y + viewport.height) return
-              // Keep the focus-only click guard, but let the transcript handle its own wheel events.
-              event.stopPropagation()
-              sessionScroll.processMouseEvent(new MouseEvent(sessionScroll, event))
-            }}
-            // Consume the release before revealing permission buttons underneath.
-            onMouseUp={() => {
-              if (paneResize.resizing() || resizeRelease) return
-              focusSession()
-            }}
-          />
-        </Show>
-      </box>
-      <Show when={rightPane() === "terminal" || rightPane() === "panel" || (rightPane() === "sidebar" && wide())}>
         <box
-          ref={(value: BoxRenderable) => (rightNode = value)}
-          flexShrink={0}
-          width={
-            fullscreen() ? availableWidth() : rightPane() === "sidebar" ? SESSION_SIDEBAR_WIDTH : paneResize.size()
-          }
+          id="session-pane"
+          ref={(value: BoxRenderable) => (sessionNode = value)}
+          flexGrow={1}
+          flexBasis={0}
           minWidth={0}
           minHeight={0}
+          position={fullscreen() ? "absolute" : "relative"}
+          visible={!fullscreen()}
+          width={fullscreen() ? Math.max(0, panels.width() - paneResize.size()) : undefined}
+          height="100%"
+          onSizeChange={function () {
+            setSessionWidth(this.width)
+          }}
         >
-          <Show
-            when={rightPane() === "sidebar"}
-            fallback={
-              <Show
-                keyed
-                when={activePanel()}
-                fallback={
-                  <Show keyed when={selectedTerminal()?.id}>
-                    {(ptyID) => (
-                      <TerminalPane
-                        ptyID={ptyID}
-                        resizing={paneResize.resizing()}
-                        autoFocus={restoreTerminalFocus() || sessions.shouldFocus(ptyID)}
-                        onAutoFocus={() => {
-                          sessions.clearFocus(ptyID)
-                          setRestoreTerminalFocus(false)
-                        }}
-                        onFocusRequest={(value) => (focusTerminal = value)}
-                        onDisconnect={() => setRestoreTerminalFocus(true)}
-                      />
-                    )}
-                  </Show>
-                }
-              >
-                {(item) => (
-                  <PanelHost
-                    panel={item}
-                    width={fullscreen() ? availableWidth() : paneResize.size()}
-                    focused={activePane() === "right"}
-                    onFocus={focusRightPane}
-                    onTarget={(node) => {
-                      panelNode = node
-                      if (node) {
-                        focusRightPane()
-                        return
-                      }
-                      setActivePane("session")
-                    }}
-                  />
-                )}
-              </Show>
-            }
-          >
-            <Sidebar sessionID={props.sessionID} />
+          <InteractivityProvider enabled={activePane() === "session" && !fullscreen()}>
+            <Session
+              scrollRef={(value) => (sessionScroll = value)}
+              verticalTabsWidth={props.verticalTabsWidth}
+              promptMuted={activePane() !== "session"}
+              sidebarVisible={rightPane() === "sidebar"}
+              onToggleSidebar={toggleSidebar}
+              terminals={sessions.available()}
+              visibleTerminalID={rightPane() === "terminal" ? selectedTerminal()?.id : undefined}
+              onTerminalPicker={(show) => (showTerminals = show)}
+              width={sessionWidth()}
+            />
+          </InteractivityProvider>
+          <Show when={activePane() === "right"}>
+            <box
+              position="absolute"
+              left={0}
+              top={0}
+              width="100%"
+              height="100%"
+              zIndex={1}
+              onMouseScroll={(event) => {
+                if (!sessionScroll || sessionScroll.isDestroyed) return
+                const viewport = sessionScroll.viewport
+                if (event.x < viewport.x || event.x >= viewport.x + viewport.width) return
+                if (event.y < viewport.y || event.y >= viewport.y + viewport.height) return
+                // Keep the focus-only click guard, but let the transcript handle its own wheel events.
+                event.stopPropagation()
+                sessionScroll.processMouseEvent(new MouseEvent(sessionScroll, event))
+              }}
+              // Consume the release before revealing permission buttons underneath.
+              onMouseUp={() => {
+                if (paneResize.resizing() || resizeRelease) return
+                focusSession()
+              }}
+            />
           </Show>
         </box>
-      </Show>
-      <Show when={!fullscreen() && (rightPane() === "terminal" || rightPane() === "panel") && availableWidth() >= 3}>
-        <PaneResizeHandle resize={paneResize} left={availableWidth() - paneResize.size() - 1} highlight="right" />
-      </Show>
-      <Show when={rightPane() === "sidebar" && !wide()}>
-        <box
-          position="absolute"
-          top={0}
-          left={0}
-          right={0}
-          bottom={0}
-          alignItems="flex-end"
-          backgroundColor={RGBA.fromInts(0, 0, 0, 70)}
-        >
-          <Sidebar sessionID={props.sessionID} />
-        </box>
-      </Show>
+        <Show when={rightPane() === "terminal" || rightPane() === "panel" || (rightPane() === "sidebar" && wide())}>
+          <box
+            ref={(value: BoxRenderable) => (rightNode = value)}
+            flexShrink={0}
+            width={
+              fullscreen() ? availableWidth() : rightPane() === "sidebar" ? SESSION_SIDEBAR_WIDTH : paneResize.size()
+            }
+            minWidth={0}
+            minHeight={0}
+          >
+            <Show
+              when={rightPane() === "sidebar"}
+              fallback={
+                <Show
+                  keyed
+                  when={activePanel()}
+                  fallback={
+                    <Show keyed when={selectedTerminal()?.id}>
+                      {(ptyID) => (
+                        <TerminalPane
+                          ptyID={ptyID}
+                          resizing={paneResize.resizing()}
+                          autoFocus={restoreTerminalFocus() || sessions.shouldFocus(ptyID)}
+                          onAutoFocus={() => {
+                            sessions.clearFocus(ptyID)
+                            setRestoreTerminalFocus(false)
+                          }}
+                          onFocusRequest={(value) => (focusTerminal = value)}
+                          onDisconnect={() => setRestoreTerminalFocus(true)}
+                        />
+                      )}
+                    </Show>
+                  }
+                >
+                  {(item) => (
+                    <PanelHost
+                      panel={item}
+                      width={fullscreen() ? availableWidth() : paneResize.size()}
+                      focused={activePane() === "right"}
+                      onFocus={focusRightPane}
+                      onTarget={(node) => {
+                        panelNode = node
+                        if (node) {
+                          focusRightPane()
+                          return
+                        }
+                        setActivePane("session")
+                      }}
+                    />
+                  )}
+                </Show>
+              }
+            >
+              <Sidebar sessionID={props.sessionID} />
+            </Show>
+          </box>
+        </Show>
+        <Show when={!fullscreen() && (rightPane() === "terminal" || rightPane() === "panel") && availableWidth() >= 3}>
+          <PaneResizeHandle resize={paneResize} left={availableWidth() - paneResize.size() - 1} highlight="right" />
+        </Show>
+        <Show when={rightPane() === "sidebar" && !wide()}>
+          <box
+            position="absolute"
+            top={0}
+            left={0}
+            right={0}
+            bottom={0}
+            alignItems="flex-end"
+            backgroundColor={RGBA.fromInts(0, 0, 0, 70)}
+          >
+            <Sidebar sessionID={props.sessionID} />
+          </box>
+        </Show>
+      </box>
     </box>
   )
 }
