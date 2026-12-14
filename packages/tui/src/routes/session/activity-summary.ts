@@ -80,7 +80,7 @@ function firstString(value: unknown): string | undefined {
  */
 export const activitySymbols = {
   thought: "\uea61", // lightbulb
-  command: "\uea85", // terminal
+  command: "\uf120", // terminal prompt
   edit: "\uea7b", // file
   read: "\uea70", // eye
   tool: "\ueaf8", // gear
@@ -125,7 +125,7 @@ export function activitySummary(items: readonly Item[], instructions: number, cl
     label: Object.entries(counts)
       .filter(([, count]) => count > 0)
       .map(([name, count]) => `${activitySymbols[name as keyof typeof activitySymbols]} ${count}`)
-      .join(" "),
+      .join("  "),
     active: items.some((item) => isActive(item, closed)),
   }
 }

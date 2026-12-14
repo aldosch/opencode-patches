@@ -72,6 +72,17 @@ export function planStepCollapse(
         if (item?.type !== "assistant" || item.error) continue
         hidden.add(index)
       }
+      // Background task completions ("Shell finished", "Script finished") are activity noise
+      // under the collapsed summary; instructions and error notices stay visible.
+      for (const index of segment) {
+        const row = rows[index]
+        if (row.type !== "message") continue
+        const item = message(row.messageID)
+        if (item?.type !== "synthetic") continue
+        const source = item.metadata?.source
+        if (source !== "shell" && source !== "codemode") continue
+        hidden.add(index)
+      }
     } else {
       // The summary replaces the step headers: groups render their content only.
       for (const index of groups) bare.add(index)

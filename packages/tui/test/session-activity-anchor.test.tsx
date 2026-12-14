@@ -218,7 +218,7 @@ test("clicking a response summary reveals its steps, right-click hides them agai
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const collapsed = setup.captureCharFrame()
       // Collapsed, the summary carries the response's meta; expanded it does not.
-      expect(collapsed).toContain(`fixture/fixture ${command(3)} 3ms`)
+      expect(collapsed).toContain(`fixture/fixture  ${command(3)}  3ms`)
       expect(collapsed).not.toContain("echo turn 1 step 0")
     },
     messages.slice(0, 4),
@@ -261,6 +261,14 @@ const notices: SessionMessageInfo[] = [
     id: "system-notice",
     text: "",
     description: "Instructions updated: core/codemode",
+    time: { created: 304 },
+  },
+  {
+    type: "synthetic" as const,
+    id: "synthetic-shell",
+    text: "",
+    description: `fish -c "oc-stage sync" 2>&1 | tail -3`,
+    metadata: { source: "shell", state: "completed" },
     time: { created: 304 },
   },
   {
@@ -314,14 +322,15 @@ test("a mid-response notice does not split the summary row", async () => {
     async (setup) => {
       const frame = setup.captureCharFrame()
       // The steps on both sides of the notice share one summary row…
-      expect(frame.split(`${thought(2)} ${command(2)}`).length - 1).toBe(1)
-      expect(frame).not.toContain(`${thought(1)} ${command(1)}`)
-      // …and the notice itself stays visible.
+      expect(frame.split(`${thought(2)}  ${command(2)}`).length - 1).toBe(1)
+      expect(frame).not.toContain(`${thought(1)}  ${command(1)}`)
+      // …and the notice itself stays visible, while the shell completion hides.
       expect(frame).toContain("Instructions updated: core/codemode")
+      expect(frame).not.toContain("Shell finished")
       expect(frame).toContain("Notice answer")
     },
     [...messages, ...notices],
-    `${thought(2)} ${command(2)}`,
+    `${thought(2)}  ${command(2)}`,
   )
 }, 20000)
 
@@ -423,7 +432,7 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     // Patch: left-click expands (never collapses), so collapse with a right-click.
     await click(MouseButton.RIGHT)
     await setup.waitForFrame(
-      (frame) => frame.includes(`fixture/fixture ${label} 3ms`) && frame.includes("Tall answer"),
+      (frame) => frame.includes(`fixture/fixture  ${label}  3ms`) && frame.includes("Tall answer"),
     )
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
   }, tall)
