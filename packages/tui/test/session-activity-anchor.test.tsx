@@ -443,9 +443,11 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     const summaryRow = () => rowOf(setup.captureCharFrame(), "Tall answer") - 2
     expect(setup.captureCharFrame()).not.toContain("Jump to latest")
 
-    // Two left-clicks: the counts, then the full step detail.
+    // Two left-clicks: the counts, then the full step detail. The waits between must outlast
+    // the 500ms multi-click window, or the second click reads as a word selection.
     await clickAt(summaryRow())
     await setup.waitForFrame((frame) => frame.includes(label))
+    await Bun.sleep(600)
     await clickAt(summaryRow())
     await setup.waitForFrame((frame) => frame.includes(label) && frame.includes("echo tall step 0"))
     await Array.from({ length: 10 }).reduce<Promise<void>>(
@@ -456,7 +458,9 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
 
     // Right-click backs out one level at a time: the steps, then the counts.
     await clickAt(rowOf(setup.captureCharFrame(), label), MouseButton.RIGHT)
-    await setup.waitForFrame((frame) => frame.includes(`3ms  ${label}`) && frame.includes("Tall answer"))
+    await setup.waitForFrame(
+      (frame) => frame.includes(`3ms  fixture/fixture  ${label}`) && frame.includes("Tall answer"),
+    )
     await clickAt(summaryRow(), MouseButton.RIGHT)
     await setup.waitForFrame((frame) => frame.includes("Tall answer") && !frame.includes(label))
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
