@@ -2058,10 +2058,7 @@ function StepSummaryRow(props: {
     const counts = props.item.label ? [props.item.label] : []
     const value = last()
     if (!value || props.item.expanded || props.item.active) return counts
-    const model =
-      ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
-      `${value.model.providerID}/${value.model.id}`
-    const parts = [model, ...counts]
+    const parts = [...counts]
     const usage = percent()
     if (usage !== undefined) parts.push(`${usage}%`)
     if (cost() > 0) parts.push(money.format(cost()))
