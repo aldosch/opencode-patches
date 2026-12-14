@@ -2081,13 +2081,14 @@ function StepSummaryRow(props: {
   const agent = createMemo(() => last()?.agent ?? "build")
 
   // The settled row leads with $ and duration; a click adds the model and the counts, and
-  // drilling further adds the context % and output speed above the steps.
+  // drilling further adds the context % and output speed above the steps. While the turn
+  // streams, only $ and the counts show.
   const meta = createMemo(() => {
     const parts: string[] = []
     if (cost() > 0) parts.push(money.format(cost()))
     if (duration() > 0) parts.push(Locale.duration(duration()))
     const value = last()
-    if (value && props.item.level !== "collapsed") {
+    if (value && !props.item.active && props.item.level !== "collapsed") {
       parts.push(
         ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
           `${value.model.providerID}/${value.model.id}`,
