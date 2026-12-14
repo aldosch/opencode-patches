@@ -79,9 +79,9 @@ function firstString(value: unknown): string | undefined {
  * fallback fonts, so tests compose expectations from this exported map.
  */
 export const activitySymbols = {
-  thought: "\ue28c", // brain
+  thought: "\uea61", // lightbulb
   command: "\uea85", // terminal
-  edit: "\uf040", // pencil
+  edit: "\uea7b", // file
   read: "\uea70", // eye
   tool: "\ueaf8", // gear
   instruction: "\ue28a", // open book

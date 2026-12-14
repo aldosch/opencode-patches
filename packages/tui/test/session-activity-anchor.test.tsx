@@ -218,7 +218,7 @@ test("clicking a response summary reveals its steps, right-click hides them agai
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const collapsed = setup.captureCharFrame()
       // Collapsed, the summary carries the response's meta; expanded it does not.
-      expect(collapsed).toContain(`fixture/fixture · 3ms · ${command(3)}`)
+      expect(collapsed).toContain(`fixture/fixture · ${command(3)} · 3ms`)
       expect(collapsed).not.toContain("echo turn 1 step 0")
     },
     messages.slice(0, 4),
@@ -423,7 +423,7 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     // Patch: left-click expands (never collapses), so collapse with a right-click.
     await click(MouseButton.RIGHT)
     await setup.waitForFrame(
-      (frame) => frame.includes(`fixture/fixture · 3ms · ${label}`) && frame.includes("Tall answer"),
+      (frame) => frame.includes(`fixture/fixture · ${label} · 3ms`) && frame.includes("Tall answer"),
     )
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
   }, tall)

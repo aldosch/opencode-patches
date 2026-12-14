@@ -2048,12 +2048,6 @@ function StepSummaryRow(props: {
     if (!value || !range) return 0
     return SessionTurn.duration(messages(), value, range)
   })
-  const rate = createMemo(() => {
-    const value = last()
-    const range = turn()
-    if (!value || !range) return
-    return SessionTurn.tokensPerSecond(messages(), value, range)
-  })
   const percent = createMemo(() => {
     const value = last()
     if (!value) return
@@ -2064,26 +2058,21 @@ function StepSummaryRow(props: {
 
   // While expanded the response's own footer carries the meta, so the summary keeps the counts.
   const meta = createMemo(() => {
+    const counts = props.item.label ? [props.item.label] : []
     const value = last()
-    if (props.item.expanded || !value) return [] as string[]
+    if (!value || props.item.expanded) return counts
     const model =
       ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
       `${value.model.providerID}/${value.model.id}`
-    const parts = [model]
-    if (duration() > 0) parts.push(Locale.duration(duration()))
-    const speed = rate()
-    if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
+    const parts = [model, ...counts]
     const usage = percent()
-    // Context health: warning as the window fills, error once it is nearly spent.
     if (usage !== undefined) parts.push(`${usage}%`)
     if (cost() > 0) parts.push(money.format(cost()))
+    if (duration() > 0) parts.push(Locale.duration(duration()))
     return parts
   })
   const label = createMemo(() =>
-    Locale.truncateWidth(
-      [...meta(), props.item.label].filter(Boolean).join(" · "),
-      Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH),
-    ),
+    Locale.truncateWidth(meta().filter(Boolean).join(" · "), Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH)),
   )
   const detail = () =>
     props.item.detail && !props.item.expanded && props.item.active
