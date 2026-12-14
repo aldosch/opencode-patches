@@ -187,40 +187,52 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
 const lines = (frame: string) => frame.split("\n")
 const rowOf = (frame: string, label: string) => lines(frame).findIndex((line) => line.includes(label))
 
-test("a completed response collapses to its answer and one count summary", async () => {
+test("a completed response tucks its counts away behind the summary", async () => {
   await withSession(async (setup) => {
     const frame = setup.captureCharFrame()
-    // The visible responses keep their answer and one aggregate summary each…
+    // The visible responses keep their answer and one settled summary each…
     expect(frame).toContain("Turn 5 answer")
-    expect(frame).toContain(command(7))
-    // …with no step detail visible.
+    expect(frame).toContain("3ms")
+    // …with the counts and step detail tucked away.
+    expect(frame).not.toContain(command(7))
     expect(frame).not.toContain("echo turn 5 step")
   })
 }, 20000)
 
-test("clicking a response summary reveals its steps, right-click hides them again", async () => {
+test("a summary click shows the counts, a second drill into the steps, right-click backs out", async () => {
   // Two short responses fit the viewport, so no scrolling shifts rows under the clicks.
   await withSession(
     async (setup) => {
-      const row = rowOf(setup.captureCharFrame(), command(3))
-      expect(row).toBeGreaterThan(0)
-      // Reset OpenTUI's multi-click history synchronously so a click is not a word selection.
-      setup.renderer.clearSelection()
-      await setup.mockMouse.click(8, row)
-      await setup.waitForVisualIdle({ quietFrames: 3 })
+      // The settled summaries all read alike, so find turn 1's through its answer.
+      const answerRow = rowOf(setup.captureCharFrame(), "Turn 1 answer")
+      expect(answerRow).toBeGreaterThan(0)
+      const clickSummary = async (button?: Parameters<typeof setup.mockMouse.click>[2]) => {
+        setup.renderer.clearSelection()
+        await setup.mockMouse.click(8, rowOf(setup.captureCharFrame(), "Turn 1 answer") - 2, button)
+        await setup.waitForVisualIdle({ quietFrames: 3 })
+      }
+      // First click: the counts appear, the steps stay hidden.
+      await clickSummary()
+      const counts = setup.captureCharFrame()
+      expect(counts).toContain(command(3))
+      expect(counts).not.toContain("echo turn 1 step 0")
+      // Second click: the full step detail drills in, with the meta above it.
+      await clickSummary()
       const expanded = setup.captureCharFrame()
-      // Expanded, the meta renders above the steps instead of the footer.
       expect(expanded).toContain(`fixture/fixture  ${command(3)}`)
       expect(expanded).toContain("echo turn 1 step 0")
-
+      // Right-click backs out one level at a time; the steps pushed the answer down, so
+      // this click lands through the summary's own meta line.
       setup.renderer.clearSelection()
-      // The expansion scrolls; find the summary's current row before collapsing.
-      await setup.mockMouse.click(8, rowOf(expanded, command(3)), MouseButton.RIGHT)
+      await setup.mockMouse.click(8, rowOf(expanded, `fixture/fixture  ${command(3)}`), MouseButton.RIGHT)
       await setup.waitForVisualIdle({ quietFrames: 3 })
+      const countsAgain = setup.captureCharFrame()
+      expect(countsAgain).toContain(command(3))
+      expect(countsAgain).not.toContain("echo turn 1 step 0")
+      await clickSummary(MouseButton.RIGHT)
       const collapsed = setup.captureCharFrame()
-      // Collapsed, the summary carries the response's meta; expanded it does not.
-      expect(collapsed).toContain(`${command(3)}  3ms`)
-      expect(collapsed).not.toContain("echo turn 1 step 0")
+      expect(collapsed).not.toContain(command(3))
+      expect(collapsed).toContain("3ms")
     },
     messages.slice(0, 4),
     "Turn 1 answer",
@@ -321,17 +333,24 @@ test("a streaming response accumulates its steps into one row", async () => {
 test("a mid-response notice does not split the summary row", async () => {
   await withSession(
     async (setup) => {
+      // The counts are tucked away while settled; a click reveals them once, for the
+      // whole response — a split would show one pair per half instead.
+      const answerRow = rowOf(setup.captureCharFrame(), "Notice answer")
+      expect(answerRow).toBeGreaterThan(0)
+      setup.renderer.clearSelection()
+      await setup.mockMouse.click(8, answerRow - 2)
+      await setup.waitForVisualIdle({ quietFrames: 3 })
       const frame = setup.captureCharFrame()
       // The steps on both sides of the notice share one summary row…
       expect(frame.split(`${thought(2)}  ${command(2)}`).length - 1).toBe(1)
       expect(frame).not.toContain(`${thought(1)}  ${command(1)}`)
-      // …and the notice itself stays visible, while the shell completion hides.
-      expect(frame).toContain("Instructions updated: core/codemode")
+      // …and the notices themselves stay hidden while collapsed.
+      expect(frame).not.toContain("Instructions updated: core/codemode")
       expect(frame).not.toContain("Shell finished")
       expect(frame).toContain("Notice answer")
     },
     [...messages, ...notices],
-    `${thought(2)}  ${command(2)}`,
+    "Notice answer",
   )
 }, 20000)
 
@@ -415,14 +434,18 @@ test("a running step shows its command under the count summary", async () => {
 test("collapsing details that no longer overflow hides Jump to latest", async () => {
   await withSession(async (setup) => {
     const label = command(24)
-    const click = async (button?: Parameters<typeof setup.mockMouse.click>[2]) => {
+    const clickAt = (row: number, button?: Parameters<typeof setup.mockMouse.click>[2]) => {
       // A second click on the same cell within 500ms would select a word instead.
       setup.renderer.clearSelection()
-      await setup.mockMouse.click(8, rowOf(setup.captureCharFrame(), label), button)
+      return setup.mockMouse.click(8, row, button)
     }
+    const summaryRow = () => rowOf(setup.captureCharFrame(), "Tall answer") - 2
     expect(setup.captureCharFrame()).not.toContain("Jump to latest")
 
-    await click()
+    // Two left-clicks: the counts, then the full step detail.
+    await clickAt(summaryRow())
+    await setup.waitForFrame((frame) => frame.includes(label))
+    await clickAt(summaryRow())
     await setup.waitForFrame((frame) => frame.includes(label) && frame.includes("echo tall step 0"))
     await Array.from({ length: 10 }).reduce<Promise<void>>(
       (previous) => previous.then(() => setup.mockMouse.scroll(30, 10, "up")),
@@ -430,11 +453,11 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     )
     await setup.waitForFrame((frame) => frame.includes("Tall prompt") && frame.includes("Jump to latest"))
 
-    // Patch: left-click expands (never collapses), so collapse with a right-click.
-    await click(MouseButton.RIGHT)
-    await setup.waitForFrame(
-      (frame) => frame.includes(`${label}  3ms`) && frame.includes("Tall answer"),
-    )
+    // Right-click backs out one level at a time: the steps, then the counts.
+    await clickAt(rowOf(setup.captureCharFrame(), label), MouseButton.RIGHT)
+    await setup.waitForFrame((frame) => frame.includes(`3ms  ${label}`) && frame.includes("Tall answer"))
+    await clickAt(summaryRow(), MouseButton.RIGHT)
+    await setup.waitForFrame((frame) => frame.includes("Tall answer") && !frame.includes(label))
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
   }, tall)
 }, 20000)

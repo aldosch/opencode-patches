@@ -4,10 +4,13 @@ import { visitEntries } from "./anchor-view"
 import { groupRefs, instructionPaths, type PartRef, type SessionRow } from "./grouping/session"
 import { resolvePart } from "./rows"
 
+export type StepSummaryLevel = "collapsed" | "counts" | "expanded"
+
 export type StepSummaryInfo = {
   key: string
   label: string
-  expanded: boolean
+  /** How much of the response the summary reveals: the counts, the steps, or neither. */
+  level: StepSummaryLevel
   /** Something in the response is still running; the summary row spins while collapsed. */
   active: boolean
   /** What the running step is working on, shown under the collapsed summary while it runs. */
@@ -29,13 +32,13 @@ export type StepPlan = {
  * Collapsed-steps plan (low verbosity): one row stands in for a whole response.
  * While it streams, the row sits where the first step began and accumulates the
  * live counts, spinning while something runs; once the response answers, the
- * same row becomes the final count summary. `expanded` marks responses whose
- * full detail is revealed again.
+ * counts tuck away until the summary is clicked. `expanded` marks responses
+ * whose full detail is revealed again.
  */
 export function planStepCollapse(
   rows: readonly SessionRow[],
   message: (messageID: string) => SessionMessageInfo | undefined,
-  expanded: (key: string) => boolean,
+  levelOf: (key: string) => StepSummaryLevel,
 ): StepPlan {
   const hidden = new Set<number>()
   const bare = new Set<number>()
@@ -55,7 +58,8 @@ export function planStepCollapse(
     const anchor = segment.find((index) => rows[index].type === "group" || narrated(index))
     if (anchor === undefined) return
     const key = turnKey(rows, segment)
-    const open = expanded(key)
+    const stored = levelOf(key)
+    const open = stored === "expanded"
     const answered = segment.some((index) => rows[index].type === "assistant-footer")
     if (!open) {
       for (const index of groups) if (index !== anchor) hidden.add(index)
@@ -63,12 +67,16 @@ export function planStepCollapse(
         if (index === anchor || !narrated(index)) continue
         hidden.add(index)
       }
-      // Background task completions ("Shell finished", "Script finished") are activity noise
-      // under the collapsed summary; instructions and error notices stay visible.
+      // Mid-response notices are activity noise under the tucked-away summary: background
+      // task completions and instructions updates. Error notices stay visible.
       for (const index of segment) {
         const row = rows[index]
         if (row.type !== "message") continue
         const item = message(row.messageID)
+        if (item?.type === "system") {
+          hidden.add(index)
+          continue
+        }
         if (item?.type !== "synthetic") continue
         const source = item.metadata?.source
         if (source !== "shell" && source !== "codemode") continue
@@ -92,7 +100,9 @@ export function planStepCollapse(
     summary.set(anchor, {
       key,
       label: count.label,
-      expanded: open,
+      // A response still streaming (or with running work) always shows its counts; a
+      // settled one starts tucked away until its summary is clicked.
+      level: (count.active || !answered) && stored === "collapsed" ? "counts" : stored,
       active: count.active,
       detail: count.detail,
       messages: responseMessages(rows, segment, message),

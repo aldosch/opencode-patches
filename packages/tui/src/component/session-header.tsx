@@ -77,7 +77,7 @@ export function SessionHeader(props: { sessionID: string }) {
         height={1}
         flexShrink={0}
         position="relative"
-        paddingBottom={1}
+        paddingBottom={2}
         onSizeChange={function (this: BoxRenderable) {
           setWidth(this.width)
         }}

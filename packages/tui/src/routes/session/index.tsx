@@ -149,7 +149,7 @@ import {
 import { defaultVerbosity, type GroupKind, type SessionEntry } from "./grouping/session"
 import { SessionGroupView, type ToolRef } from "./group-view"
 import { createSessionGallery, galleryMessages, inPart } from "./gallery"
-import { planStepCollapse, type StepSummaryInfo } from "./steps"
+import { planStepCollapse, type StepSummaryInfo, type StepSummaryLevel } from "./steps"
 import { stepContext } from "../../util/session"
 import { useEntryAnchor } from "./anchor-view"
 import { containsAnchor, createTimelineAnchors, groupID } from "./anchors"
@@ -345,20 +345,41 @@ export function Session(props: {
   )
   const boundaries = createMemo(() => messageBoundaryIDs(rows, messages()))
   // Low verbosity collapses each response to its final answer plus one count
-  // summary; the hidden step rows come back while the summary is expanded.
+  // summary; the summary cycles collapsed -> counts -> expanded steps on click.
+  const [countSteps, setCountSteps] = createSignal<Set<string>>(new Set())
   const [expandedSteps, setExpandedSteps] = createSignal<Set<string>>(new Set())
-  const toggleSteps = (key: string, expand: boolean, anchor?: Renderable | null) => {
+  const stepLevel = (key: string): StepSummaryLevel =>
+    expandedSteps().has(key) ? "expanded" : countSteps().has(key) ? "counts" : "collapsed"
+  const toggleSteps = (key: string, direction: "deeper" | "shallower", anchor?: Renderable | null) => {
     // Keeps the toggled summary's row on its viewport row through the next layout, unless the
     // response ends the transcript while the reader follows the bottom (it would open off screen).
-    const index = [...(steps()?.summary ?? [])].find(([, info]) => info.key === key)?.[0]
+    const entry = [...(steps()?.summary ?? [])].find(([, info]) => info.key === key)
+    const index = entry?.[0]
     const last = rows.findLast((row) => row.type !== "assistant-footer" && row.type !== "turn-usage")
     const ending = index !== undefined && rows[index] === last
     if (anchor && !(ending && !isAwayFromBottom())) afterLayout(scroll.anchor(anchor))
+    // A running response renders its counts without being stored as such, so cycle from the
+    // level the summary actually shows.
+    const current = entry?.[1].level ?? "collapsed"
+    const next =
+      direction === "deeper"
+        ? current === "collapsed"
+          ? "counts"
+          : "expanded"
+        : current === "expanded"
+          ? "counts"
+          : "collapsed"
+    setCountSteps((previous) => {
+      const counts = new Set(previous)
+      if (next !== "collapsed") counts.add(key)
+      else counts.delete(key)
+      return counts
+    })
     setExpandedSteps((previous) => {
-      const next = new Set(previous)
-      if (expand) next.add(key)
-      else next.delete(key)
-      return next
+      const expanded = new Set(previous)
+      if (next === "expanded") expanded.add(key)
+      else expanded.delete(key)
+      return expanded
     })
   }
   const steps = createMemo(() =>
@@ -366,7 +387,7 @@ export function Session(props: {
       ? planStepCollapse(
           rows,
           (id) => data.session.message.get(route.sessionID, id),
-          (key) => expandedSteps().has(key),
+          (key) => stepLevel(key),
         )
       : undefined,
   )
@@ -1966,7 +1987,7 @@ type SessionRowViewProps = {
   suppressed?: boolean
   bare?: boolean
   summary?: StepSummaryInfo
-  onSummaryToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void
+  onSummaryToggle?: (key: string, direction: "deeper" | "shallower", anchor?: Renderable | null) => void
 }
 
 function SessionRowView(props: SessionRowViewProps) {
@@ -1976,8 +1997,8 @@ function SessionRowView(props: SessionRowViewProps) {
     node: target,
   })
   // The summary row hosts the collapsed response: its own content stays hidden
-  // until the summary is expanded.
-  const collapsed = () => props.suppressed || (props.summary !== undefined && !props.summary.expanded)
+  // until the summary is drilled into.
+  const collapsed = () => props.suppressed || (props.summary !== undefined && props.summary.level !== "expanded")
   return (
     <box
       ref={setTarget}
@@ -2013,10 +2034,11 @@ const money = new Intl.NumberFormat("en-US", {
   currency: "USD",
 })
 
-/** The collapsed count summary for an answered response; left-click expands its steps, right-click collapses. */
+// The collapsed count summary for a response: left-click drills in (counts, then the steps),
+// right-click backs out one level.
 function StepSummaryRow(props: {
   item: StepSummaryInfo
-  onToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void
+  onToggle?: (key: string, direction: "deeper" | "shallower", anchor?: Renderable | null) => void
 }) {
   const theme = useTheme()
   const ctx = use()
@@ -2058,15 +2080,15 @@ function StepSummaryRow(props: {
   const cost = createMemo(() => responses().reduce((sum, value) => sum + (value.cost ?? 0), 0))
   const agent = createMemo(() => last()?.agent ?? "build")
 
-  // The meta settles with the turn: counts, $, and duration while collapsed; the model, context %,
-  // and output speed join when the steps are expanded, above them instead of in the footer.
+  // The settled row leads with $ and duration; the counts tuck away until clicked, and the
+  // model, context %, and output speed join when the steps are drilled into.
   const meta = createMemo(() => {
-    const counts = props.item.label ? [props.item.label] : []
+    const parts: string[] = []
+    if (cost() > 0) parts.push(money.format(cost()))
+    if (duration() > 0) parts.push(Locale.duration(duration()))
     const value = last()
-    if (!value || props.item.active) return counts
-    const parts = [...counts]
-    if (props.item.expanded) {
-      parts.unshift(
+    if (value && props.item.level === "expanded") {
+      parts.push(
         ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
           `${value.model.providerID}/${value.model.id}`,
       )
@@ -2075,15 +2097,14 @@ function StepSummaryRow(props: {
       const speed = rate()
       if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
     }
-    if (cost() > 0) parts.push(money.format(cost()))
-    if (duration() > 0) parts.push(Locale.duration(duration()))
+    if (props.item.level !== "collapsed") parts.push(props.item.label)
     return parts
   })
   const label = createMemo(() =>
     Locale.truncateWidth(meta().filter(Boolean).join("  "), Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH)),
   )
   const detail = () =>
-    props.item.detail && !props.item.expanded && props.item.active
+    props.item.detail && props.item.active
       ? Locale.truncateWidth(props.item.detail, Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH))
       : undefined
   return (
@@ -2094,12 +2115,16 @@ function StepSummaryRow(props: {
         color={hover() ? theme.text.base : theme.text.muted}
         complete={true}
         pending=""
-        spinner={!props.item.expanded && props.item.active}
+        spinner={props.item.active}
         onMouseOver={() => setHover(true)}
         onMouseOut={() => setHover(false)}
         onMouseUp={(event) => {
           if (renderer.getSelection()?.getSelectedText()) return
-          props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT, event.currentTarget)
+          props.onToggle?.(
+            props.item.key,
+            event.button === MouseButton.RIGHT ? "shallower" : "deeper",
+            event.currentTarget,
+          )
         }}
       >
         {label()}
