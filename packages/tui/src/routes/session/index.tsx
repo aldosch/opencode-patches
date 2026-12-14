@@ -53,7 +53,6 @@ import { useLocal } from "../../context/local"
 import { Locale } from "../../util/locale"
 import { FilePath } from "../../ui/file-path"
 import {
-  canonicalToolName,
   executeCalls,
   executeCallSummary,
   finiteNumber,
@@ -134,7 +133,6 @@ import { SessionTurn } from "@opencode/util/session-turn"
 import { TextBoundary } from "@opencode/util/text-boundary"
 import { useSessionTabs, type ScrollAnchor } from "../../context/session-tabs"
 import { createSingleFlight } from "../../util/single-flight"
-import { createDelayedPresence } from "../../util/delayed-presence"
 import { SessionLocationMissing } from "./location-missing"
 import { isRecord } from "../../util/record"
 import { parseTodos } from "../../util/todo"
@@ -165,7 +163,6 @@ addDefaultParsers(parsers.parsers)
 
 // Exclude temporary bottom space when measuring the real transcript height.
 const NAVIGATION_SLACK_ID = "session-navigation-slack"
-const BACKGROUND_TOOL_HINT_DELAY = 3_000
 
 // Budgets count rendered entries (see mount-budget.ts); a collapsed group costs one.
 // The tail comfortably overfills a tall viewport; older rows mount as the reader approaches them.
@@ -1849,7 +1846,6 @@ export function Session(props: {
                     )
                   }}
                 </For>
-                <BackgroundToolHint messages={messages()} />
                 <Show when={session()?.revert?.messageID}>
                   <RevertMessage
                     count={messagesFromRevert().filter((message) => message.type === "user").length}
@@ -2057,10 +2053,11 @@ function StepSummaryRow(props: {
   const agent = createMemo(() => last()?.agent ?? "build")
 
   // While expanded the response's own footer carries the meta, so the summary keeps the counts.
+  // The meta only renders for a settled turn; while it runs, the counts and detail line carry the state.
   const meta = createMemo(() => {
     const counts = props.item.label ? [props.item.label] : []
     const value = last()
-    if (!value || props.item.expanded) return counts
+    if (!value || props.item.expanded || props.item.active) return counts
     const model =
       ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
       `${value.model.providerID}/${value.model.id}`
@@ -2301,39 +2298,6 @@ function turnTokenToolSummary(tool: SessionMessageAssistantTool) {
   const primary = input.find(([key]) => key === primaryKey)?.[1]
   const details = input.filter(([key]) => key !== primaryKey).map(([key, value]) => `${key}: ${String(value)}`)
   return [primary === undefined ? "" : String(primary), ...details].filter(Boolean).join("  ")
-}
-
-function BackgroundToolHint(props: { messages: SessionMessageInfo[] }) {
-  const theme = useTheme()
-  const shortcut = Keymap.useShortcut("session.background")
-  const running = createMemo(() => {
-    if (!shortcut()) return
-    const current = props.messages.findLast(
-      (message): message is SessionMessageAssistant => message.type === "assistant" && !message.time.completed,
-    )
-    const part = current?.content.find((part): part is SessionMessageAssistantTool => {
-      if (part.type !== "tool" || part.state.status !== "running") return false
-      return canonicalToolName(part.name) === "shell"
-    })
-    if (!current || !part) return
-    return { key: `${current.id}:${part.id}`, started: part.time.ran ?? part.time.created }
-  })
-  const visible = createDelayedPresence(
-    running,
-    (tool) => Math.max(0, BACKGROUND_TOOL_HINT_DELAY - (Date.now() - tool.started)),
-    (previous, next) => previous.key === next.key && previous.started === next.started,
-  )
-  return (
-    <Show when={visible() && shortcut()}>
-      {(value) => (
-        <box marginTop={1} paddingLeft={3} flexShrink={0}>
-          <text fg={theme.text.muted}>
-            Press <span style={{ fg: theme.text.base }}>{value()}</span> to move running work to the background
-          </text>
-        </box>
-      )}
-    </Show>
-  )
 }
 
 function SessionMessageView(props: { message: SessionMessageInfo }) {
