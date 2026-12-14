@@ -183,7 +183,7 @@ test("activity summary counts finished work by category", () => {
     { message, part: tool("g1", "grep") },
   ]
   expect(activitySummary(items, 2)).toEqual({
-    label: `${activitySymbols.thought} 1 · ${activitySymbols.command} 2 · ${activitySymbols.edit} 2 · ${activitySymbols.read} 1 · ${activitySymbols.tool} 1 · ${activitySymbols.instruction} 2`,
+    label: `${activitySymbols.thought} 1 ${activitySymbols.command} 2 ${activitySymbols.edit} 2 ${activitySymbols.read} 1 ${activitySymbols.tool} 1 ${activitySymbols.instruction} 2`,
     active: false,
   })
 })
@@ -199,7 +199,7 @@ test("running work is active but not counted, and failed tools are counted", () 
     ],
     0,
   )
-  expect(summary).toEqual({ label: `${activitySymbols.read} 1 · ${activitySymbols.tool} 1`, active: true })
+  expect(summary).toEqual({ label: `${activitySymbols.read} 1 ${activitySymbols.tool} 1`, active: true })
 })
 
 test("execute counts its finished nested calls instead of itself", () => {
@@ -221,7 +221,7 @@ test("execute counts its finished nested calls instead of itself", () => {
     },
   }
   expect(activitySummary([{ message, part: execute }], 0)).toEqual({
-    label: `${activitySymbols.read} 2 · ${activitySymbols.tool} 1`,
+    label: `${activitySymbols.read} 2 ${activitySymbols.tool} 1`,
     active: false,
   })
 })
@@ -240,7 +240,7 @@ test("activity summary counts distinct instruction files and skips redacted thou
   if (activity.type !== "group") throw new Error("Expected activity")
   const message = (id: string) => messages.find((item) => item.id === id)
   expect(summarizeActivity(activity, message, [], true).label).toBe(
-    `${activitySymbols.thought} 1 · ${activitySymbols.read} 1 · ${activitySymbols.instruction} 3`,
+    `${activitySymbols.thought} 1 ${activitySymbols.read} 1 ${activitySymbols.instruction} 3`,
   )
 })
 
@@ -264,7 +264,7 @@ test("a thought still streaming counts as finished once a later row closes its g
   ]
   expect(activitySummary(items, 0)).toEqual({ label: `${activitySymbols.read} 1`, active: true })
   expect(activitySummary(items, 0, true)).toEqual({
-    label: `${activitySymbols.thought} 1 · ${activitySymbols.read} 1`,
+    label: `${activitySymbols.thought} 1 ${activitySymbols.read} 1`,
     active: false,
   })
 })

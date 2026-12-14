@@ -2072,7 +2072,7 @@ function StepSummaryRow(props: {
     return parts
   })
   const label = createMemo(() =>
-    Locale.truncateWidth(meta().filter(Boolean).join(" · "), Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH)),
+    Locale.truncateWidth(meta().filter(Boolean).join(" "), Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH)),
   )
   const detail = () =>
     props.item.detail && !props.item.expanded && props.item.active
