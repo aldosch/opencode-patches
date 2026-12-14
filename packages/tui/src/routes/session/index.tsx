@@ -2080,22 +2080,24 @@ function StepSummaryRow(props: {
   const cost = createMemo(() => responses().reduce((sum, value) => sum + (value.cost ?? 0), 0))
   const agent = createMemo(() => last()?.agent ?? "build")
 
-  // The settled row leads with $ and duration; the counts tuck away until clicked, and the
-  // model, context %, and output speed join when the steps are drilled into.
+  // The settled row leads with $ and duration; a click adds the model and the counts, and
+  // drilling further adds the context % and output speed above the steps.
   const meta = createMemo(() => {
     const parts: string[] = []
     if (cost() > 0) parts.push(money.format(cost()))
     if (duration() > 0) parts.push(Locale.duration(duration()))
     const value = last()
-    if (value && props.item.level === "expanded") {
+    if (value && props.item.level !== "collapsed") {
       parts.push(
         ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
           `${value.model.providerID}/${value.model.id}`,
       )
-      const usage = percent()
-      if (usage !== undefined) parts.push(`${usage}%`)
-      const speed = rate()
-      if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
+      if (props.item.level === "expanded") {
+        const usage = percent()
+        if (usage !== undefined) parts.push(`${usage}%`)
+        const speed = rate()
+        if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
+      }
     }
     if (props.item.level !== "collapsed") parts.push(props.item.label)
     return parts

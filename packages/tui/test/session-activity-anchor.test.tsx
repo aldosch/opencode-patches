@@ -211,9 +211,10 @@ test("a summary click shows the counts, a second drill into the steps, right-cli
         await setup.mockMouse.click(8, rowOf(setup.captureCharFrame(), "Turn 1 answer") - 2, button)
         await setup.waitForVisualIdle({ quietFrames: 3 })
       }
-      // First click: the counts appear, the steps stay hidden.
+      // First click: the model and the counts appear, the steps stay hidden.
       await clickSummary()
       const counts = setup.captureCharFrame()
+      expect(counts).toContain("fixture/fixture")
       expect(counts).toContain(command(3))
       expect(counts).not.toContain("echo turn 1 step 0")
       // Second click: the full step detail drills in, with the meta above it.
