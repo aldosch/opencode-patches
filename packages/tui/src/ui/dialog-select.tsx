@@ -40,6 +40,10 @@ export interface DialogSelectProps<T> {
   flat?: boolean
   /** Fill the dialog height instead of clamping to the list height (full-screen dialogs). */
   fill?: boolean
+  /** Render each row this many terminal lines tall, so lists like the session picker skim easier. */
+  rowHeight?: number
+  /** Override the grouped category headers' color, e.g. the session list's green dates. */
+  headerColor?: RGBA
   filterThreshold?: number
   ref?: (ref: DialogSelectRef<T>) => void
   onMove?: (option: DialogSelectOption<T>) => void
@@ -795,7 +799,13 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
             <For each={listed()}>
               {(entry) => {
                 if ("header" in entry)
-                  return <DialogSelectCategory title={entry.header} first={listed()[0] === entry} />
+                  return (
+                    <DialogSelectCategory
+                      title={entry.header}
+                      first={listed()[0] === entry}
+                      color={props.headerColor}
+                    />
+                  )
                 const option = entry
                 const active = createMemo(() => !props.locked && isDeepEqual(option.value, selected()?.value))
                 const current = createMemo(() => isDeepEqual(option.value, props.current))
@@ -842,6 +852,7 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
                       activeColor={option.fg}
                       gutter={option.gutter}
                       margin={option.margin}
+                      height={props.rowHeight}
                     />
                     <DialogSelectDetails details={option.details} width={detailsWidth()} />
                   </box>
@@ -885,12 +896,15 @@ export function DialogSelectChoice(props: { value: string; active: boolean; open
   return <span style={{ fg: props.active ? theme.text.action.primary.focused : theme.text.muted }}>{text()}</span>
 }
 
-function DialogSelectCategory(props: { title: string; first: boolean }) {
+function DialogSelectCategory(props: { title: string; first: boolean; color?: RGBA }) {
   const theme = useTheme().surface("dialog")
   const newDesigns = useNewDesigns()
   return (
     <box paddingTop={props.first ? 0 : 1} paddingLeft={DIALOG_LIST_INSET - (newDesigns() ? 0 : 1)}>
-      <text fg={newDesigns() ? theme.text.muted : theme.hue.accent[200]} attributes={TextAttributes.BOLD}>
+      <text
+        fg={props.color ?? (newDesigns() ? theme.text.muted : theme.hue.accent[200])}
+        attributes={TextAttributes.BOLD}
+      >
         {props.title}
       </text>
     </box>
@@ -912,6 +926,8 @@ function DialogSelectRow(props: {
   margin?: JSX.Element
   activeBackground?: RGBA
   activeColor?: RGBA
+  /** Terminal lines per row; extra lines paint the active band and ease skimming. */
+  height?: number
 }) {
   const theme = useTheme().surface("dialog")
   const newDesigns = useNewDesigns()
@@ -932,6 +948,7 @@ function DialogSelectRow(props: {
     // so titles line up with unmarked rows: scroll pad (1) + marker (1) + gap (1).
     <box
       flexDirection="row"
+      height={props.height}
       flexGrow={newDesigns() ? 1 : undefined}
       paddingLeft={props.current || props.gutter ? DIALOG_LIST_INSET - 3 : DIALOG_LIST_INSET - 1}
       paddingRight={DIALOG_LIST_INSET - (newDesigns() ? 0 : 1)}
@@ -986,7 +1003,7 @@ function DialogSelectRow(props: {
       <box flexDirection="row">
         {/* A row with its own background, like a destructive confirmation, draws its bar in that color. */}
         <text width={1} flexShrink={0} fg={props.activeBackground ?? theme.text.formfield.focused}>
-          {props.active ? "┃" : " "}
+          {Array.from({ length: props.height ?? 1 }, () => (props.active ? "┃" : " ")).join("\n")}
         </text>
         {row()}
       </box>

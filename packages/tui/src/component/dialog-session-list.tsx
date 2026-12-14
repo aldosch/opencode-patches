@@ -223,6 +223,8 @@ export function DialogSessionList() {
   return (
     <DialogSelect
       fill={true}
+      rowHeight={2}
+      headerColor={theme.text.feedback.success.base}
       title="Sessions"
       titleView={
         <box flexDirection="row">
