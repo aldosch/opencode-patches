@@ -152,6 +152,7 @@ import { defaultVerbosity, type GroupKind, type SessionEntry } from "./grouping/
 import { SessionGroupView, type ToolRef } from "./group-view"
 import { createSessionGallery, galleryMessages, inPart } from "./gallery"
 import { planStepCollapse, type StepSummaryInfo } from "./steps"
+import { stepContext } from "../../util/session"
 import { useEntryAnchor } from "./anchor-view"
 import { containsAnchor, createTimelineAnchors, groupID } from "./anchors"
 import { rowsAfter, rowsBefore, rowWeight } from "./mount-budget"
@@ -237,7 +238,9 @@ export function Session(props: {
     )
   })
   const promptedPermissions = createMemo(() =>
-    local.permission.mode === "autoaccept" ? permissions().filter((request) => request.metadata?.required === true) : permissions(),
+    local.permission.mode === "autoaccept"
+      ? permissions().filter((request) => request.metadata?.required === true)
+      : permissions(),
   )
   // The shown request stays until it is answered, so a newer one can't take its place under the cursor.
   const promptedPermission = createMemo((previous?: PermissionRequest) => {
@@ -1027,7 +1030,12 @@ export function Session(props: {
       },
     )
   })
-  const findIndex = createMemo(() => Math.max(0, findList().findIndex((match) => sameFindMatch(match, findSelected()))))
+  const findIndex = createMemo(() =>
+    Math.max(
+      0,
+      findList().findIndex((match) => sameFindMatch(match, findSelected())),
+    ),
+  )
   const findCurrent = () => findList()[findIndex()]
   // The match a reveal is waiting for, and where a part last rendered the current match.
   let findSeek: FindMatch | undefined
@@ -1509,7 +1517,9 @@ export function Session(props: {
       },
       run: () => {
         const lastAssistantMessage = messagesBeforeRevert().findLast(
-          (msg) => msg.type === "assistant" || (msg.type === "compaction" && msg.status === "completed" && msg.summary.trim() !== ""),
+          (msg) =>
+            msg.type === "assistant" ||
+            (msg.type === "compaction" && msg.status === "completed" && msg.summary.trim() !== ""),
         )
         if (!lastAssistantMessage) {
           toast.show({ message: "No assistant messages found", variant: "error" })
@@ -1863,9 +1873,7 @@ export function Session(props: {
                   onMouseOut={() => setLatestHovered(false)}
                   onMouseUp={toBottom}
                 >
-                  <text
-                    fg={latestHovered() ? theme.text.action.secondary.hovered : theme.text.action.secondary.base}
-                  >
+                  <text fg={latestHovered() ? theme.text.action.secondary.hovered : theme.text.action.secondary.base}>
                     Jump to latest ↓
                   </text>
                 </box>
@@ -1911,12 +1919,7 @@ export function Session(props: {
                     }}
                   </Show>
                 </Match>
-                <Match
-                  when={
-                    session() &&
-                    currentLocation.error?.location.directory === session()!.location.directory
-                  }
-                >
+                <Match when={session() && currentLocation.error?.location.directory === session()!.location.directory}>
                   <SessionLocationMissing
                     directory={session()!.location.directory}
                     projectID={session()!.projectID}
@@ -1986,9 +1989,7 @@ function SessionRowView(props: SessionRowViewProps) {
       marginTop={props.suppressed && !props.summary ? 0 : 1}
       flexShrink={0}
     >
-      <Show when={props.summary}>
-        {(item) => <StepSummaryRow item={item()} onToggle={props.onSummaryToggle} />}
-      </Show>
+      <Show when={props.summary}>{(item) => <StepSummaryRow item={item()} onToggle={props.onSummaryToggle} />}</Show>
       <Show when={!collapsed()}>
         <Switch>
           <Match when={props.row.type === "group" ? props.row : undefined}>
@@ -2011,12 +2012,79 @@ function SessionRowView(props: SessionRowViewProps) {
   )
 }
 
+const money = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+})
+
 /** The collapsed count summary for an answered response; left-click expands its steps, right-click collapses. */
-function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void }) {
+function StepSummaryRow(props: {
+  item: StepSummaryInfo
+  onToggle?: (key: string, expand: boolean, anchor?: Renderable | null) => void
+}) {
   const theme = useTheme()
   const ctx = use()
+  const data = useData()
+  const local = useLocal()
   const renderer = useRenderer()
   const [hover, setHover] = createSignal(false)
+
+  const messages = createMemo(() => data.session.message.list(ctx.sessionID))
+  const responses = createMemo(() => {
+    const ids = new Set(props.item.messages)
+    return messages().filter(
+      (value): value is SessionMessageAssistant => ids.has(value.id) && value.type === "assistant",
+    )
+  })
+  const last = createMemo(() => responses().at(-1))
+  const turn = createMemo(() => {
+    const value = last()
+    if (!value) return
+    return { index: ctx.messageIndex(value.id), legacy: ctx.legacyTurns() }
+  })
+  const duration = createMemo(() => {
+    const value = last()
+    const range = turn()
+    if (!value || !range) return 0
+    return SessionTurn.duration(messages(), value, range)
+  })
+  const rate = createMemo(() => {
+    const value = last()
+    const range = turn()
+    if (!value || !range) return
+    return SessionTurn.tokensPerSecond(messages(), value, range)
+  })
+  const percent = createMemo(() => {
+    const value = last()
+    if (!value) return
+    return stepContext(value, ctx.models())?.percent
+  })
+  const cost = createMemo(() => responses().reduce((sum, value) => sum + (value.cost ?? 0), 0))
+  const agent = createMemo(() => last()?.agent ?? "build")
+
+  // While expanded the response's own footer carries the meta, so the summary keeps the counts.
+  const meta = createMemo(() => {
+    const value = last()
+    if (props.item.expanded || !value) return [] as string[]
+    const model =
+      ctx.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
+      `${value.model.providerID}/${value.model.id}`
+    const parts = [model]
+    if (duration() > 0) parts.push(Locale.duration(duration()))
+    const speed = rate()
+    if (speed !== undefined) parts.push(`${speed.toFixed(1)} tok/s`)
+    const usage = percent()
+    // Context health: warning as the window fills, error once it is nearly spent.
+    if (usage !== undefined) parts.push(`${usage}%`)
+    if (cost() > 0) parts.push(money.format(cost()))
+    return parts
+  })
+  const label = createMemo(() =>
+    Locale.truncateWidth(
+      [...meta(), props.item.label].filter(Boolean).join(" · "),
+      Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH),
+    ),
+  )
   const detail = () =>
     props.item.detail && !props.item.expanded && props.item.active
       ? Locale.truncateWidth(props.item.detail, Math.max(0, ctx.width - 3 - INLINE_TOOL_ICON_WIDTH))
@@ -2024,7 +2092,8 @@ function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string,
   return (
     <box flexShrink={0}>
       <InlineToolRow
-        icon={props.item.expanded ? "−" : "+"}
+        icon={last()?.error ? "✗" : "✓"}
+        iconColor={local.agent.color(agent())}
         color={hover() ? theme.text.base : theme.text.muted}
         complete={true}
         pending=""
@@ -2036,7 +2105,7 @@ function StepSummaryRow(props: { item: StepSummaryInfo; onToggle?: (key: string,
           props.onToggle?.(props.item.key, event.button !== MouseButton.RIGHT, event.currentTarget)
         }}
       >
-        {props.item.label}
+        {label()}
       </InlineToolRow>
       <Show when={detail()}>
         {(current) => (
@@ -3320,9 +3389,7 @@ function BlockTool(props: BlockToolProps) {
               <Show
                 when={props.spinner}
                 fallback={
-                  <text
-                    fg={permission() ? theme.text.feedback.warning.base : (props.headerColor ?? theme.text.muted)}
-                  >
+                  <text fg={permission() ? theme.text.feedback.warning.base : (props.headerColor ?? theme.text.muted)}>
                     {title()}
                   </text>
                 }
@@ -3522,11 +3589,7 @@ function ShellDisplay(props: {
           <Show
             when={isRunning()}
             fallback={
-              <text
-                fg={theme.text.base}
-                wrapMode={expanded() ? "word" : "char"}
-                maxHeight={expanded() ? undefined : 2}
-              >
+              <text fg={theme.text.base} wrapMode={expanded() ? "word" : "char"} maxHeight={expanded() ? undefined : 2}>
                 {limitedInput()}
               </text>
             }
@@ -3627,15 +3690,15 @@ function Read(props: ToolProps) {
         Read {pathFormatter.format(stringValue(props.input.path))}
         <Show when={props.input.offset !== undefined || props.input.limit !== undefined}>
           :{finiteNumber(props.input.offset) || 1}-
-          {props.input.limit ? (finiteNumber(props.input.offset) || 1) + (finiteNumber(props.input.limit) || 0) - 1 : ""}
+          {props.input.limit
+            ? (finiteNumber(props.input.offset) || 1) + (finiteNumber(props.input.limit) || 0) - 1
+            : ""}
         </Show>
       </InlineTool>
       <For each={loaded()}>
         {(filepath) => (
           <box paddingLeft={3}>
-            <text fg={theme.text.muted}>
-              ↳ Loaded {pathFormatter.format(filepath)}
-            </text>
+            <text fg={theme.text.muted}>↳ Loaded {pathFormatter.format(filepath)}</text>
           </box>
         )}
       </For>

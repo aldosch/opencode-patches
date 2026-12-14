@@ -74,14 +74,28 @@ function firstString(value: unknown): string | undefined {
 }
 
 /**
- * Low verbosity's activity summary, e.g. "3 commands, 1 edit, 2 thoughts, 4 reads".
+ * Count symbols from the Nerd Font glyph set (codicons and Font Awesome), which the terminal
+ * resolves through font fallback to the installed SF Mono Nerd Font. The test renderer has no
+ * fallback fonts, so tests compose expectations from this exported map.
+ */
+export const activitySymbols = {
+  thought: "\ue28c", // brain
+  command: "\uea85", // terminal
+  edit: "\uf040", // pencil
+  read: "\uea70", // eye
+  tool: "\ueaf8", // gear
+  instruction: "\ue28a", // open book
+}
+
+/**
+ * Low verbosity's activity summary, e.g. "✻ 1 · ❯ 3 · ✎ 2" in the symbols above.
  * The label counts only finished work; running items are reported through `active`.
  * Code-mode `execute` counts its finished nested calls rather than itself.
  * Instructions count distinct loaded files, matching the instruction subgroup.
  * Once a later row closes the group, its thoughts count as finished, as in Medium.
  */
 export function activitySummary(items: readonly Item[], instructions: number, closed = false) {
-  const counts = { command: 0, edit: 0, thought: 0, read: 0, tool: 0, instruction: instructions }
+  const counts = { thought: 0, command: 0, edit: 0, read: 0, tool: 0, instruction: instructions }
   items.forEach((item) => {
     if (item.part.type === "reasoning") {
       // Redacted-only reasoning renders nothing, so it isn't a visible thought.
@@ -110,8 +124,8 @@ export function activitySummary(items: readonly Item[], instructions: number, cl
   return {
     label: Object.entries(counts)
       .filter(([, count]) => count > 0)
-      .map(([name, count]) => `${count} ${name}${count === 1 ? "" : "s"}`)
-      .join(", "),
+      .map(([name, count]) => `${activitySymbols[name as keyof typeof activitySymbols]} ${count}`)
+      .join(" · "),
     active: items.some((item) => isActive(item, closed)),
   }
 }

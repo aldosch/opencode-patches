@@ -12,6 +12,8 @@ export type StepSummaryInfo = {
   active: boolean
   /** What the running step is working on, shown under the collapsed summary while it runs. */
   detail?: string
+  /** The response's assistant steps, in order; the summary row reads model, timing, and cost from them. */
+  messages: readonly string[]
 }
 
 export type StepPlan = {
@@ -61,6 +63,15 @@ export function planStepCollapse(
         if (index === anchor || !narrated(index)) continue
         hidden.add(index)
       }
+      // The summary row carries the response's meta while collapsed, so the footer would
+      // repeat it. Keep the footer when it has notices to show, such as an error.
+      for (const index of segment) {
+        const row = rows[index]
+        if (row.type !== "assistant-footer") continue
+        const item = message(row.messageID)
+        if (item?.type !== "assistant" || item.error) continue
+        hidden.add(index)
+      }
     } else {
       // The summary replaces the step headers: groups render their content only.
       for (const index of groups) bare.add(index)
@@ -73,6 +84,7 @@ export function planStepCollapse(
       expanded: open,
       active: count.active,
       detail: count.detail,
+      messages: responseMessages(rows, segment, message),
     })
   }
   rows.forEach((row, index) => {
@@ -119,6 +131,28 @@ function turnSummary(
     active: result.active,
     detail: current && result.active ? busyDetail(current.part) : undefined,
   }
+}
+
+/** The response's assistant steps, in transcript order, collected from the segment's groups and narrated parts. */
+function responseMessages(
+  rows: readonly SessionRow[],
+  segment: readonly number[],
+  message: (messageID: string) => SessionMessageInfo | undefined,
+) {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  const collect = (messageID: string) => {
+    if (seen.has(messageID)) return
+    if (message(messageID)?.type !== "assistant") return
+    seen.add(messageID)
+    ids.push(messageID)
+  }
+  for (const index of segment) {
+    const row = rows[index]
+    if (row.type === "group") groupRefs(row, true).forEach((ref) => collect(ref.messageID))
+    if (row.type === "part") collect(row.ref.messageID)
+  }
+  return ids
 }
 
 function turnKey(rows: readonly SessionRow[], segment: readonly number[]) {

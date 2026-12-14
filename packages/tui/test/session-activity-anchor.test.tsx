@@ -6,6 +6,13 @@ import { Global } from "@opencode/util/global"
 import type { SessionMessageInfo } from "@opencode/client"
 import { createEventStream, createFetch, directory, json } from "./fixture/tui-client"
 import { tmpdir } from "./fixture/fixture"
+import { activitySymbols } from "../src/routes/session/activity-summary"
+
+// Count labels render as "<symbol> <count>"; the glyph comes from the Nerd Font set, which
+// the test renderer (no fallback fonts) draws as a blank column.
+const count = (symbol: string, n: number) => `${symbol} ${n}`
+const thought = (n: number) => count(activitySymbols.thought, n)
+const command = (n: number) => count(activitySymbols.command, n)
 
 type Setup = Awaited<ReturnType<typeof createTestRenderer>>
 
@@ -166,7 +173,7 @@ async function withSession(run: (setup: Setup) => Promise<void>, history = messa
   try {
     await Promise.race([ready.promise, task])
     await setup.waitForFrame((frame) =>
-      frame.includes(wait ?? (history === messages ? "Turn 5 answer" : history === tall ? "Tall answer" : "1 command")),
+      frame.includes(wait ?? (history === messages ? "Turn 5 answer" : history === tall ? "Tall answer" : command(1))),
     )
     await setup.waitForVisualIdle({ quietFrames: 3 })
     await run(setup)
@@ -185,7 +192,7 @@ test("a completed response collapses to its answer and one count summary", async
     const frame = setup.captureCharFrame()
     // The visible responses keep their answer and one aggregate summary each…
     expect(frame).toContain("Turn 5 answer")
-    expect(frame).toContain("+ 7 commands")
+    expect(frame).toContain(command(7))
     // …with no step detail visible.
     expect(frame).not.toContain("echo turn 5 step")
   })
@@ -195,22 +202,23 @@ test("clicking a response summary reveals its steps, right-click hides them agai
   // Two short responses fit the viewport, so no scrolling shifts rows under the clicks.
   await withSession(
     async (setup) => {
-      const row = rowOf(setup.captureCharFrame(), "3 commands")
+      const row = rowOf(setup.captureCharFrame(), command(3))
       expect(row).toBeGreaterThan(0)
       // Reset OpenTUI's multi-click history synchronously so a click is not a word selection.
       setup.renderer.clearSelection()
       await setup.mockMouse.click(8, row)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const expanded = setup.captureCharFrame()
-      expect(expanded).toContain("− 3 commands")
+      expect(expanded).toContain(command(3))
       expect(expanded).toContain("echo turn 1 step 0")
 
       setup.renderer.clearSelection()
       // The expansion scrolls; find the summary's current row before collapsing.
-      await setup.mockMouse.click(8, rowOf(expanded, "3 commands"), MouseButton.RIGHT)
+      await setup.mockMouse.click(8, rowOf(expanded, command(3)), MouseButton.RIGHT)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const collapsed = setup.captureCharFrame()
-      expect(collapsed).toContain("+ 3 commands")
+      // Collapsed, the summary carries the response's meta; expanded it does not.
+      expect(collapsed).toContain(`fixture/fixture · 3ms · ${command(3)}`)
       expect(collapsed).not.toContain("echo turn 1 step 0")
     },
     messages.slice(0, 4),
@@ -290,14 +298,14 @@ test("a streaming response accumulates its steps into one row", async () => {
     async (setup) => {
       const frame = setup.captureCharFrame()
       // One row carries both steps; the narration between them stays hidden.
-      const row = lines(frame).find((line) => line.includes("2 commands"))
+      const row = lines(frame).find((line) => line.includes(command(2)))
       expect(row).toBeDefined()
-      expect(row).toContain("1 thought")
+      expect(row).toContain(thought(1))
       expect(frame).not.toContain("Streaming narration")
       expect(frame).not.toContain("echo streaming step 0")
     },
     [...messages, ...streaming],
-    "2 commands",
+    command(2),
   )
 }, 20000)
 
@@ -306,21 +314,21 @@ test("a mid-response notice does not split the summary row", async () => {
     async (setup) => {
       const frame = setup.captureCharFrame()
       // The steps on both sides of the notice share one summary row…
-      expect(frame.split("2 commands, 2 thoughts").length - 1).toBe(1)
-      expect(frame).not.toContain("1 command, 1 thought")
+      expect(frame.split(`${thought(2)} · ${command(2)}`).length - 1).toBe(1)
+      expect(frame).not.toContain(`${thought(1)} · ${command(1)}`)
       // …and the notice itself stays visible.
       expect(frame).toContain("Instructions updated: core/codemode")
       expect(frame).toContain("Notice answer")
     },
     [...messages, ...notices],
-    "2 commands, 2 thoughts",
+    `${thought(2)} · ${command(2)}`,
   )
 }, 20000)
 
 test("the running response keeps its current step and opens it in place", async () => {
   await withSession(
     async (setup) => {
-      const row = rowOf(setup.captureCharFrame(), "1 command")
+      const row = rowOf(setup.captureCharFrame(), command(1))
       expect(row).toBeGreaterThan(0)
       setup.renderer.clearSelection()
       await setup.mockMouse.click(8, row)
@@ -329,10 +337,10 @@ test("the running response keeps its current step and opens it in place", async 
       expect(expanded).toContain("running step 0 output")
 
       setup.renderer.clearSelection()
-      await setup.mockMouse.click(8, rowOf(expanded, "1 command"), MouseButton.RIGHT)
+      await setup.mockMouse.click(8, rowOf(expanded, command(1)), MouseButton.RIGHT)
       await setup.waitForVisualIdle({ quietFrames: 3 })
       const collapsed = setup.captureCharFrame()
-      expect(collapsed).toContain("+ 1 command")
+      expect(collapsed).toContain(command(1))
       expect(collapsed).not.toContain("running step 0 output")
     },
     [...messages, ...running],
@@ -383,7 +391,7 @@ test("a running step shows its command under the count summary", async () => {
       const frame = setup.captureCharFrame()
       // The finished work counts, and the running command shows under the summary
       // instead of hiding inside the collapsed steps.
-      expect(frame).toContain("1 command")
+      expect(frame).toContain(command(1))
       expect(frame).toContain("portless web pnpm dev")
       // The running command is the summary's detail line, not an expanded step row.
       const rows = frame.split("\n").filter((line) => line.includes("portless web pnpm dev"))
@@ -396,7 +404,7 @@ test("a running step shows its command under the count summary", async () => {
 
 test("collapsing details that no longer overflow hides Jump to latest", async () => {
   await withSession(async (setup) => {
-    const label = "24 commands"
+    const label = command(24)
     const click = async (button?: Parameters<typeof setup.mockMouse.click>[2]) => {
       // A second click on the same cell within 500ms would select a word instead.
       setup.renderer.clearSelection()
@@ -405,7 +413,7 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
     expect(setup.captureCharFrame()).not.toContain("Jump to latest")
 
     await click()
-    await setup.waitForFrame((frame) => frame.includes(`− ${label}`) && frame.includes("echo tall step 0"))
+    await setup.waitForFrame((frame) => frame.includes(label) && frame.includes("echo tall step 0"))
     await Array.from({ length: 10 }).reduce<Promise<void>>(
       (previous) => previous.then(() => setup.mockMouse.scroll(30, 10, "up")),
       Promise.resolve(),
@@ -414,7 +422,9 @@ test("collapsing details that no longer overflow hides Jump to latest", async ()
 
     // Patch: left-click expands (never collapses), so collapse with a right-click.
     await click(MouseButton.RIGHT)
-    await setup.waitForFrame((frame) => frame.includes(`+ ${label}`) && frame.includes("Tall answer"))
+    await setup.waitForFrame(
+      (frame) => frame.includes(`fixture/fixture · 3ms · ${label}`) && frame.includes("Tall answer"),
+    )
     await setup.waitForFrame((frame) => !frame.includes("Jump to latest"))
   }, tall)
 }, 20000)

@@ -1,4 +1,4 @@
-import type { JobInfo, ModelInfo, SessionMessageInfo } from "@opencode/client"
+import type { JobInfo, ModelInfo, SessionMessageAssistant, SessionMessageInfo } from "@opencode/client"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { Locale } from "./locale"
 
@@ -49,14 +49,22 @@ export function contextUsage(
   boundary?: string,
 ) {
   const last = lastAssistantWithUsage(messages, boundary)
-  if (!last) return
-  const tokens =
-    last.tokens.input + last.tokens.output + last.tokens.reasoning + last.tokens.cache.read + last.tokens.cache.write
-  if (tokens <= 0) return
-  const model = models?.find((model) => model.providerID === last.model.providerID && model.id === last.model.id)
+  return last ? stepContext(last, models) : undefined
+}
+
+/** Context usage of one assistant step: its tokens against its model's context limit. */
+export function stepContext(
+  step: Pick<SessionMessageAssistant, "tokens" | "model">,
+  models: ReadonlyArray<ModelInfo> | undefined,
+) {
+  const tokens = step.tokens
+  if (!tokens) return undefined
+  const total = tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write
+  if (total <= 0) return undefined
+  const model = models?.find((model) => model.providerID === step.model.providerID && model.id === step.model.id)
   return {
-    tokens,
-    percent: model?.limit.context ? Math.round((tokens / model.limit.context) * 100) : undefined,
+    tokens: total,
+    percent: model?.limit.context ? Math.round((total / model.limit.context) * 100) : undefined,
   }
 }
 

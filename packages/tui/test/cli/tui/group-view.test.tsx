@@ -5,6 +5,7 @@ import { createSignal, type JSX } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { addDefaultParsers, TextRenderable } from "@opentui/core"
 import parsers from "../../../src/parsers-config"
+import { activitySymbols } from "../../../src/routes/session/activity-summary"
 import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client"
 import { ConfigProvider } from "../../../src/config"
 import { ThemeProvider } from "../../../src/context/theme"
@@ -291,12 +292,12 @@ test("failed low activity uses a disclosure icon and keeps details expandable", 
   })
   try {
     app.renderer.start()
-    await app.waitForFrame((frame) => frame.includes("1 command"))
-    expect(app.captureCharFrame()).toContain("+ 1 command")
+    await app.waitForFrame((frame) => frame.includes(`${activitySymbols.command} 1`))
+    expect(app.captureCharFrame()).toContain(`+ ${activitySymbols.command} 1`)
     expect(app.captureCharFrame()).not.toContain("command failed")
     await app.mockMouse.click(4, anchors.get({ type: "group", groupID: groupID(row, 0)! })?.node.y ?? -1)
     await app.renderOnce()
-    expect(app.captureCharFrame()).toContain("− 1 command")
+    expect(app.captureCharFrame()).toContain(`− ${activitySymbols.command} 1`)
     expect(app.captureCharFrame()).toContain("command failed")
   } finally {
     app.renderer.destroy()

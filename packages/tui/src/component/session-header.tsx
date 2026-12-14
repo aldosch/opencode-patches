@@ -12,8 +12,9 @@ const money = new Intl.NumberFormat("en-US", {
   currency: "USD",
 })
 
-// Side padding of the header, and clearance between the side info and a centered title.
-const PAD = 2
+// Side padding, aligned with the transcript's text edge, and clearance between the side
+// info and a centered title.
+const PAD = 3
 const GAP = 3
 
 export function SessionHeader(props: { sessionID: string }) {
@@ -43,6 +44,14 @@ export function SessionHeader(props: { sessionID: string }) {
     return percent === undefined ? undefined : `${percent}%`
   })
   const cost = createMemo(() => money.format(data.session.cost(props.sessionID)))
+  // Context health: warning as the window fills, error once it is nearly spent.
+  const contextColor = createMemo(() => {
+    const percent = usage()?.percent
+    if (percent === undefined) return theme.text.muted
+    if (percent >= 90) return theme.text.feedback.error.base
+    if (percent >= 80) return theme.text.feedback.warning.base
+    return theme.text.muted
+  })
 
   // Three zones when the title fits centered between the side info with clearance on both
   // sides. Otherwise the title sits left and the stats join on the right, dropping the
@@ -68,6 +77,7 @@ export function SessionHeader(props: { sessionID: string }) {
         height={1}
         flexShrink={0}
         position="relative"
+        paddingBottom={1}
         onSizeChange={function (this: BoxRenderable) {
           setWidth(this.width)
         }}
@@ -84,7 +94,7 @@ export function SessionHeader(props: { sessionID: string }) {
                   paddingLeft={PAD}
                   paddingRight={PAD}
                 >
-                  <text fg={theme.text.muted}>{contextLabel() ?? ""}</text>
+                  <text fg={contextColor()}>{contextLabel() ?? ""}</text>
                   <text fg={theme.text.muted}>{cost()}</text>
                 </box>
                 <box
